@@ -9,13 +9,7 @@ mysql -u root -p < database/schema.sql
 
 Atau import manual via phpMyAdmin/MySQL Workbench
 
-## 2. Jalankan Migration
-Seperti Laravel migrate:
-```bash
-npm run migrate
-```
-
-## 3. Generate Password Hash
+## 2. Generate Password Hash
 ```bash
 node scripts/hashPassword.js
 ```

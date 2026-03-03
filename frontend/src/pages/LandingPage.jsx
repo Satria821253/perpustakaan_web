@@ -2,7 +2,9 @@ import { useNavigate } from "react-router-dom";
 import logoAplikasi from "../assets/logoaplikasi.png";
 import logoSmk from "../assets/logosmk.png";
 import HeroCarousel from "../components/HeroCarousel";
-import { MapPin, Phone, Mail, Clock, Facebook, Instagram, Youtube, Twitter } from 'lucide-react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faMapMarkerAlt, faPhone, faEnvelope, faClock } from '@fortawesome/free-solid-svg-icons';
+import { faFacebookF, faInstagram, faYoutube, faTwitter } from '@fortawesome/free-brands-svg-icons';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -77,27 +79,27 @@ export default function LandingPage() {
               <h4>Hubungi Kami</h4>
               <div className="lp-footer-contact">
                 <div className="lp-footer-contact-item">
-                  <MapPin size={20} />
+                  <FontAwesomeIcon icon={faMapMarkerAlt} style={{ fontSize: 20 }} />
                   <span>Jl. Tentara Pelajar No.1<br/>Banjar, Jawa Barat 46311</span>
                 </div>
                 <div className="lp-footer-contact-item">
-                  <Phone size={20} />
+                  <FontAwesomeIcon icon={faPhone} style={{ fontSize: 20 }} />
                   <span>(0265) 741084</span>
                 </div>
                 <div className="lp-footer-contact-item">
-                  <Mail size={20} />
+                  <FontAwesomeIcon icon={faEnvelope} style={{ fontSize: 20 }} />
                   <span>info@smkn3banjar.sch.id</span>
                 </div>
                 <div className="lp-footer-contact-item">
-                  <Clock size={20} />
+                  <FontAwesomeIcon icon={faClock} style={{ fontSize: 20 }} />
                   <span>Senin - Jumat: 08.00 - 16.00</span>
                 </div>
               </div>
               <div className="lp-footer-social">
-                <a href="https://facebook.com" target="_blank" rel="noopener noreferrer"><Facebook size={20} /></a>
-                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer"><Instagram size={20} /></a>
-                <a href="https://youtube.com" target="_blank" rel="noopener noreferrer"><Youtube size={20} /></a>
-                <a href="https://twitter.com" target="_blank" rel="noopener noreferrer"><Twitter size={20} /></a>
+                <a href="https://facebook.com" target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faFacebookF} style={{ fontSize: 20 }} /></a>
+                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faInstagram} style={{ fontSize: 20 }} /></a>
+                <a href="https://youtube.com" target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faYoutube} style={{ fontSize: 20 }} /></a>
+                <a href="https://twitter.com" target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faTwitter} style={{ fontSize: 20 }} /></a>
               </div>
             </div>
           </div>

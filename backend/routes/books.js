@@ -1,6 +1,9 @@
 const express = require("express");
 const db = require("../config/database");
 const { authMiddleware } = require("../middleware/auth");
+const { coverUpload, previewUpload } = require("../middleware/upload");
+const fs = require('fs');
+const pdfParse = require('pdf-parse');
 
 const router = express.Router();
 
@@ -55,10 +58,10 @@ const router = express.Router();
  */
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { judul, pengarang, penerbit, tahun_terbit, isbn, kategori, genre, deskripsi, stok, cover_image, preview_pdf, jumlah_halaman } = req.body;
+    const { judul, pengarang, penerbit, tahun_terbit, isbn, category_id, genre_ids, deskripsi, stok, cover_image, preview_pdf, jumlah_halaman } = req.body;
     
     // Validasi
-    if (!judul || !pengarang || !kategori || !stok) {
+    if (!judul || !pengarang || !category_id || !stok) {
       return res.status(400).json({ message: "Judul, pengarang, kategori, dan stok wajib diisi" });
     }
     
@@ -71,13 +74,34 @@ router.post("/", authMiddleware, async (req, res) => {
     const status = stok > 0 ? 'tersedia' : 'habis';
     
     const [result] = await db.query(
-      "INSERT INTO books (judul, pengarang, penerbit, tahun_terbit, isbn, kategori, genre, deskripsi, stok, status, cover_image, preview_pdf, jumlah_halaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [judul, pengarang, penerbit || null, tahun_terbit || null, isbn || null, kategori, genre || null, deskripsi || null, stok, status, cover_image || null, preview_pdf || null, jumlah_halaman || 0]
+      "INSERT INTO books (judul, pengarang, penerbit, tahun_terbit, isbn, category_id, deskripsi, stok, status, cover_image, preview_pdf, jumlah_halaman) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [judul, pengarang, penerbit || null, tahun_terbit || null, isbn || null, category_id, deskripsi || null, stok, status, cover_image || null, preview_pdf || null, jumlah_halaman || 0]
     );
+    
+    const bookId = result.insertId;
+    
+    // Insert genres if provided
+    if (genre_ids && Array.isArray(genre_ids) && genre_ids.length > 0) {
+      const genreValues = genre_ids.map(genreId => [bookId, genreId]);
+      await db.query(
+        "INSERT INTO book_genres (book_id, genre_id) VALUES ?",
+        [genreValues]
+      );
+    }
+    
+    // Log audit
+    try {
+      await db.query(
+        "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'create', 'books', ?, ?)",
+        [req.user.id, result.insertId, judul]
+      );
+    } catch (logError) {
+      console.log('Audit log error:', logError);
+    }
     
     res.status(201).json({ 
       message: "Buku berhasil ditambahkan",
-      bookId: result.insertId 
+      bookId: bookId 
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
@@ -115,37 +139,9 @@ router.post("/", authMiddleware, async (req, res) => {
  *       500:
  *         description: Server error
  */
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
-const pdfParse = require('pdf-parse');
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'uploads/covers/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
-    cb(null, uniqueName);
-  }
-});
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    if (extname && mimetype) {
-      cb(null, true);
-    } else {
-      cb(new Error('Hanya file JPG, JPEG, dan PNG'));
-    }
-  }
-});
-
-router.post('/upload-cover', authMiddleware, upload.single('cover'), async (req, res) => {
+router.post('/upload-cover', authMiddleware, coverUpload.single('cover'), async (req, res) => {
   try {
     if (req.user.role !== 'admin' && req.user.role !== 'petugas') {
       return res.status(403).json({ message: 'Akses ditolak' });
@@ -191,29 +187,9 @@ router.post('/upload-cover', authMiddleware, upload.single('cover'), async (req,
  *       200:
  *         description: Preview berhasil diupload
  */
-const pdfStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'uploads/previews/');
-  },
-  filename: (req, file, cb) => {
-    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1E9)}.pdf`;
-    cb(null, uniqueName);
-  }
-});
 
-const uploadPdf = multer({
-  storage: pdfStorage,
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
-      cb(null, true);
-    } else {
-      cb(new Error('Hanya file PDF yang diperbolehkan'));
-    }
-  }
-});
 
-router.post('/upload-preview', authMiddleware, uploadPdf.single('preview'), async (req, res) => {
+router.post('/upload-preview', authMiddleware, previewUpload.single('preview'), async (req, res) => {
   try {
     if (req.user.role !== 'admin' && req.user.role !== 'petugas') {
       return res.status(403).json({ message: 'Akses ditolak' });
@@ -256,13 +232,85 @@ router.post('/upload-preview', authMiddleware, uploadPdf.single('preview'), asyn
  *       200:
  *         description: Book statistics
  */
+/**
+ * @swagger
+ * /api/books/analytics:
+ *   get:
+ *     summary: Admin - Get Book Analytics
+ *     tags: [Admin - Books]
+ *     responses:
+ *       200:
+ *         description: Book analytics data
+ */
+router.get("/analytics", async (req, res) => {
+  try {
+    // Top rated books
+    const [topRated] = await db.query(`
+      SELECT id, judul, pengarang, rating, total_rating, cover_image
+      FROM books 
+      WHERE rating >= 4.0 AND total_rating >= 3
+      ORDER BY rating DESC, total_rating DESC 
+      LIMIT 10
+    `);
+    
+    // Most popular books
+    const [mostPopular] = await db.query(`
+      SELECT id, judul, pengarang, total_dipinjam, cover_image
+      FROM books 
+      WHERE total_dipinjam > 0
+      ORDER BY total_dipinjam DESC 
+      LIMIT 10
+    `);
+    
+    // Most read books
+    const [mostRead] = await db.query(`
+      SELECT id, judul, pengarang, total_dibaca, cover_image
+      FROM books 
+      WHERE total_dibaca > 0
+      ORDER BY total_dibaca DESC 
+      LIMIT 10
+    `);
+    
+    // Monthly borrowing trend (last 6 months)
+    const [monthlyTrend] = await db.query(`
+      SELECT 
+        DATE_FORMAT(tanggal_pinjam, '%Y-%m') as month,
+        COUNT(*) as total_borrowings
+      FROM borrowings 
+      WHERE tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+      GROUP BY DATE_FORMAT(tanggal_pinjam, '%Y-%m')
+      ORDER BY month ASC
+    `);
+    
+    // Category distribution
+    const [categoryDistribution] = await db.query(`
+      SELECT c.name as category, COUNT(b.id) as count
+      FROM books b
+      LEFT JOIN categories c ON b.category_id = c.id
+      WHERE b.status != 'rusak'
+      GROUP BY c.name
+      ORDER BY count DESC
+    `);
+    
+    res.json({
+      topRated,
+      mostPopular,
+      mostRead,
+      monthlyTrend,
+      categoryDistribution
+    });
+  } catch (error) {
+    console.error('Analytics API Error:', error);
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
 router.get("/stats/summary", async (req, res) => {
   try {
     const [totalResult] = await db.query("SELECT COUNT(*) as total FROM books WHERE status != 'rusak'");
     const [tersediaResult] = await db.query("SELECT COUNT(*) as tersedia FROM books WHERE status = 'tersedia'");
     const [dipinjamResult] = await db.query("SELECT SUM(total_dipinjam) as dipinjam FROM books");
     const [kritisResult] = await db.query("SELECT COUNT(*) as kritis FROM books WHERE stok <= 2 AND stok > 0");
-    const [categoryResult] = await db.query("SELECT kategori, COUNT(*) as count FROM books WHERE status != 'rusak' GROUP BY kategori");
+    const [categoryResult] = await db.query("SELECT c.name as kategori, COUNT(*) as count FROM books b LEFT JOIN categories c ON b.category_id = c.id WHERE b.status != 'rusak' GROUP BY c.name");
     
     const categoryStats = {};
     categoryResult.forEach(row => {
@@ -347,66 +395,172 @@ router.get("/", async (req, res) => {
   try {
     const { kategori, genre, sort = 'newest', search, status, page = 1, limit = 20 } = req.query;
     
-    let query = "SELECT * FROM books WHERE status != 'rusak'";
-    const params = [];
-    
-    if (kategori) {
-      query += " AND kategori = ?";
-      params.push(kategori);
+    // Check if book has any genre relationships in new table
+    let useNewTables = false;
+    try {
+      const [genreCheck] = await db.query("SELECT COUNT(*) as count FROM book_genres");
+      useNewTables = genreCheck[0].count > 0;
+    } catch (error) {
+      useNewTables = false;
     }
     
-    if (genre) {
-      query += " AND genre LIKE ?";
-      params.push(`%${genre}%`);
+    let query, params = [];
+    
+    if (useNewTables) {
+      // Use new table structure
+      query = `
+        SELECT DISTINCT b.*, c.name as category_name,
+          GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as genre,
+          GROUP_CONCAT(DISTINCT g.id) as genre_ids
+        FROM books b 
+        LEFT JOIN categories c ON b.category_id = c.id 
+        LEFT JOIN book_genres bg ON b.id = bg.book_id
+        LEFT JOIN genres g ON bg.genre_id = g.id
+        WHERE b.status != 'rusak'
+      `;
+      
+      if (kategori) {
+        query += " AND c.slug = ?";
+        params.push(kategori);
+      }
+      
+      if (genre) {
+        query += " AND EXISTS (SELECT 1 FROM book_genres bg2 JOIN genres g2 ON bg2.genre_id = g2.id WHERE bg2.book_id = b.id AND g2.slug = ?)";
+        params.push(genre);
+      }
+    } else {
+      // Fallback to old table structure
+      query = `
+        SELECT b.*, b.kategori as category_name, b.genre as genre_names
+        FROM books b 
+        WHERE b.status != 'rusak'
+      `;
+      
+      if (kategori) {
+        query += " AND b.kategori = ?";
+        params.push(kategori);
+      }
+      
+      if (genre) {
+        // Convert genre slug to proper case for matching
+        const genreMap = {
+          'romance': 'Romance',
+          'fiksi': 'Fiksi',
+          'fantasy': 'Fantasy',
+          'mystery': 'Mystery',
+          'thriller': 'Thriller',
+          'horror': 'Horror',
+          'sci-fi': 'Sci-Fi',
+          'remaja': 'Remaja',
+          'anak-anak': 'Anak-anak',
+          'sejarah': 'Sejarah',
+          'pendidikan': 'Pendidikan',
+          'agama': 'Agama'
+        };
+        const genreName = genreMap[genre] || genre;
+        query += " AND b.genre LIKE ?";
+        params.push(`%${genreName}%`);
+      }
     }
     
     if (status) {
-      query += " AND status = ?";
+      query += " AND b.status = ?";
       params.push(status);
     }
     
     if (search) {
-      query += " AND (judul LIKE ? OR pengarang LIKE ?)";
-      params.push(`%${search}%`, `%${search}%`);
+      query += " AND (b.judul LIKE ? OR b.pengarang LIKE ? OR b.isbn LIKE ?)";
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    
+    if (useNewTables) {
+      query += " GROUP BY b.id";
     }
     
     // Sorting
     if (sort === 'popular') {
-      query += " ORDER BY total_dipinjam DESC";
+      query += " ORDER BY b.total_dipinjam DESC";
     } else if (sort === 'rating') {
-      query += " ORDER BY rating DESC";
+      query += " ORDER BY b.rating DESC, b.total_rating DESC";
+    } else if (sort === 'most_read') {
+      query += " ORDER BY b.total_dibaca DESC";
     } else {
-      query += " ORDER BY created_at DESC";
+      query += " ORDER BY b.created_at DESC";
     }
     
     // Pagination
     const offset = (page - 1) * limit;
     query += ` LIMIT ${limit} OFFSET ${offset}`;
     
+    console.log('Using new tables:', useNewTables);
+    console.log('Query:', query);
+    console.log('Params:', params);
+    
     const [books] = await db.query(query, params);
     
     // Count total
-    let countQuery = "SELECT COUNT(*) as total FROM books WHERE status != 'rusak'";
-    const countParams = [];
+    let countQuery, countParams = [];
     
-    if (kategori) {
-      countQuery += " AND kategori = ?";
-      countParams.push(kategori);
-    }
-    
-    if (genre) {
-      countQuery += " AND genre LIKE ?";
-      countParams.push(`%${genre}%`);
+    if (useNewTables) {
+      countQuery = `
+        SELECT COUNT(DISTINCT b.id) as total 
+        FROM books b 
+        LEFT JOIN categories c ON b.category_id = c.id 
+        LEFT JOIN book_genres bg ON b.id = bg.book_id
+        LEFT JOIN genres g ON bg.genre_id = g.id
+        WHERE b.status != 'rusak'
+      `;
+      
+      if (kategori) {
+        countQuery += " AND c.slug = ?";
+        countParams.push(kategori);
+      }
+      
+      if (genre) {
+        countQuery += " AND EXISTS (SELECT 1 FROM book_genres bg2 JOIN genres g2 ON bg2.genre_id = g2.id WHERE bg2.book_id = b.id AND g2.slug = ?)";
+        countParams.push(genre);
+      }
+    } else {
+      countQuery = `
+        SELECT COUNT(*) as total 
+        FROM books b 
+        WHERE b.status != 'rusak'
+      `;
+      
+      if (kategori) {
+        countQuery += " AND b.kategori = ?";
+        countParams.push(kategori);
+      }
+      
+      if (genre) {
+        const genreMap = {
+          'romance': 'Romance',
+          'fiksi': 'Fiksi',
+          'fantasy': 'Fantasy',
+          'mystery': 'Mystery',
+          'thriller': 'Thriller',
+          'horror': 'Horror',
+          'sci-fi': 'Sci-Fi',
+          'remaja': 'Remaja',
+          'anak-anak': 'Anak-anak',
+          'sejarah': 'Sejarah',
+          'pendidikan': 'Pendidikan',
+          'agama': 'Agama'
+        };
+        const genreName = genreMap[genre] || genre;
+        countQuery += " AND b.genre LIKE ?";
+        countParams.push(`%${genreName}%`);
+      }
     }
     
     if (status) {
-      countQuery += " AND status = ?";
+      countQuery += " AND b.status = ?";
       countParams.push(status);
     }
     
     if (search) {
-      countQuery += " AND (judul LIKE ? OR pengarang LIKE ?)";
-      countParams.push(`%${search}%`, `%${search}%`);
+      countQuery += " AND (b.judul LIKE ? OR b.pengarang LIKE ? OR b.isbn LIKE ?)";
+      countParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
     
     const [countResult] = await db.query(countQuery, countParams);
@@ -420,6 +574,7 @@ router.get("/", async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Books API Error:', error);
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }
 });
@@ -481,7 +636,16 @@ router.get("/", async (req, res) => {
  */
 router.get("/:id", async (req, res) => {
   try {
-    const [books] = await db.query("SELECT * FROM books WHERE id = ?", [req.params.id]);
+    const [books] = await db.query(`
+      SELECT b.*, c.name as category_name,
+        GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as genre
+      FROM books b
+      LEFT JOIN categories c ON b.category_id = c.id
+      LEFT JOIN book_genres bg ON b.id = bg.book_id
+      LEFT JOIN genres g ON bg.genre_id = g.id
+      WHERE b.id = ?
+      GROUP BY b.id
+    `, [req.params.id]);
     
     if (books.length === 0) {
       return res.status(404).json({ message: "Buku tidak ditemukan" });
@@ -547,7 +711,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
       return res.status(403).json({ message: "Akses ditolak" });
     }
 
-    const { judul, pengarang, penerbit, tahun_terbit, isbn, kategori, genre, deskripsi, stok, cover_image, preview_pdf, jumlah_halaman } = req.body;
+    const { judul, pengarang, penerbit, tahun_terbit, isbn, category_id, genre_id, deskripsi, stok, cover_image, preview_pdf, jumlah_halaman } = req.body;
     
     const updates = [];
     const values = [];
@@ -557,8 +721,8 @@ router.put("/:id", authMiddleware, async (req, res) => {
     if (penerbit !== undefined) { updates.push("penerbit = ?"); values.push(penerbit); }
     if (tahun_terbit !== undefined) { updates.push("tahun_terbit = ?"); values.push(tahun_terbit); }
     if (isbn !== undefined) { updates.push("isbn = ?"); values.push(isbn); }
-    if (kategori) { updates.push("kategori = ?"); values.push(kategori); }
-    if (genre !== undefined) { updates.push("genre = ?"); values.push(genre); }
+    if (category_id !== undefined) { updates.push("category_id = ?"); values.push(category_id); }
+    if (genre_id !== undefined) { updates.push("genre_id = ?"); values.push(genre_id); }
     if (deskripsi !== undefined) { updates.push("deskripsi = ?"); values.push(deskripsi); }
     if (cover_image !== undefined) { updates.push("cover_image = ?"); values.push(cover_image); }
     if (preview_pdf !== undefined) { updates.push("preview_pdf = ?"); values.push(preview_pdf); }
@@ -577,6 +741,19 @@ router.put("/:id", authMiddleware, async (req, res) => {
     values.push(req.params.id);
     
     await db.query(`UPDATE books SET ${updates.join(", ")} WHERE id = ?`, values);
+    
+    // Log audit
+    try {
+      const [bookData] = await db.query("SELECT judul FROM books WHERE id = ?", [req.params.id]);
+      if (bookData.length > 0) {
+        await db.query(
+          "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'update', 'books', ?, ?)",
+          [req.user.id, req.params.id, bookData[0].judul]
+        );
+      }
+    } catch (logError) {
+      console.log('Audit log error:', logError);
+    }
     
     res.json({ message: "Buku berhasil diupdate" });
   } catch (error) {
@@ -614,7 +791,22 @@ router.delete("/:id", authMiddleware, async (req, res) => {
       return res.status(403).json({ message: "Akses ditolak" });
     }
 
+    // Get book title before delete for audit log
+    const [bookData] = await db.query("SELECT judul FROM books WHERE id = ?", [req.params.id]);
+    
     await db.query("DELETE FROM books WHERE id = ?", [req.params.id]);
+    
+    // Log audit
+    try {
+      if (bookData.length > 0) {
+        await db.query(
+          "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'delete', 'books', ?, ?)",
+          [req.user.id, req.params.id, bookData[0].judul]
+        );
+      }
+    } catch (logError) {
+      console.log('Audit log error:', logError);
+    }
     
     res.json({ message: "Buku berhasil dihapus" });
   } catch (error) {

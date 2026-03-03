@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/axios";
+import { authAPI } from "../services/api";
 
 export default function Login({ setIsLoggedIn }) {
   const navigate = useNavigate();
@@ -15,23 +15,23 @@ export default function Login({ setIsLoggedIn }) {
     setLoading(true);
 
     try {
-      const res = await api.post("/auth/login-web", { email, password });
+      const res = await authAPI.login(email, password);
       
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+      localStorage.setItem("token", res.token);
+      localStorage.setItem("user", JSON.stringify(res.user));
       
       setIsLoggedIn(true);
       
-      // Redirect berdasarkan role dengan full page reload
-      if (res.data.user.role === "admin") {
+      // Redirect berdasarkan role
+      if (res.user.role === "admin") {
         window.location.href = "/dashboard/admin";
-      } else if (res.data.user.role === "petugas") {
+      } else if (res.user.role === "petugas") {
         window.location.href = "/dashboard/petugas";
       } else {
         window.location.href = "/dashboard";
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Login gagal");
+      setError(err.message || "Login gagal");
     } finally {
       setLoading(false);
     }

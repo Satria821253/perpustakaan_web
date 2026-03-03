@@ -8,6 +8,22 @@ const getAuthHeaders = () => {
   };
 };
 
+// Auth API
+export const authAPI = {
+  login: async (email, password) => {
+    const response = await fetch(`${API_URL}/auth/login-web`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Login gagal');
+    }
+    return response.json();
+  }
+};
+
 export const booksAPI = {
   // Get all books with filters
   getAll: async (params = {}) => {
@@ -96,6 +112,192 @@ export const booksAPI = {
       body: formData
     });
     if (!response.ok) throw new Error('Failed to upload preview');
+    return response.json();
+  },
+
+  // Delete book
+  delete: async (id) => {
+    const response = await fetch(`${API_URL}/books/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to delete book');
+    }
+    return response.json();
+  }
+};
+
+// Categories API
+export const categoriesAPI = {
+  getAll: async (activeOnly = true) => {
+    const response = await fetch(`${API_URL}/categories?active_only=${activeOnly}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch categories');
+    return response.json();
+  },
+
+  getById: async (id) => {
+    const response = await fetch(`${API_URL}/categories/${id}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch category');
+    return response.json();
+  },
+
+  create: async (data) => {
+    const response = await fetch(`${API_URL}/categories`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to create category');
+    }
+    return response.json();
+  },
+
+  update: async (id, data) => {
+    const response = await fetch(`${API_URL}/categories/${id}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to update category');
+    }
+    return response.json();
+  },
+
+  delete: async (id) => {
+    const response = await fetch(`${API_URL}/categories/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to delete category');
+    }
+    return response.json();
+  },
+
+  getStats: async (id) => {
+    const response = await fetch(`${API_URL}/categories/${id}/stats`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch category stats');
+    return response.json();
+  }
+};
+
+// Genres API
+export const genresAPI = {
+  getAll: async (activeOnly = true) => {
+    const response = await fetch(`${API_URL}/genres?active_only=${activeOnly}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch genres');
+    return response.json();
+  },
+
+  getById: async (id) => {
+    const response = await fetch(`${API_URL}/genres/${id}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch genre');
+    return response.json();
+  },
+
+  create: async (data) => {
+    const response = await fetch(`${API_URL}/genres`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to create genre');
+    }
+    return response.json();
+  },
+
+  update: async (id, data) => {
+    const response = await fetch(`${API_URL}/genres/${id}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to update genre');
+    }
+    return response.json();
+  },
+
+  delete: async (id) => {
+    const response = await fetch(`${API_URL}/genres/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message || 'Failed to delete genre');
+    }
+    return response.json();
+  },
+
+  getStats: async (id) => {
+    const response = await fetch(`${API_URL}/genres/${id}/stats`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch genre stats');
+    return response.json();
+  }
+};
+
+// Members API
+export const membersAPI = {
+  search: async (query) => {
+    const response = await fetch(`${API_URL}/users/search-members?q=${encodeURIComponent(query)}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to search members');
+    return response.json();
+  },
+
+  getAll: async () => {
+    const response = await fetch(`${API_URL}/users/members?limit=10`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch members');
+    return response.json();
+  },
+
+  getDetail: async (id) => {
+    const response = await fetch(`${API_URL}/users/members/${id}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch member detail');
+    return response.json();
+  }
+};
+
+// Borrowings API
+export const borrowingsAPI = {
+  borrowOffline: async (user_id, book_id) => {
+    const response = await fetch(`${API_URL}/borrowings/borrow-offline`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ user_id, book_id })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to borrow book');
+    }
     return response.json();
   }
 };

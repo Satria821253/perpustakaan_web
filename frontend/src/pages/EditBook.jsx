@@ -1,11 +1,9 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { booksAPI } from "../services/api";
-import * as pdfjsLib from 'pdfjs-dist';
-
-// Setup PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js`;
+import { booksAPI, categoriesAPI, genresAPI } from "../services/api";
+import { detectPdfPages } from "../utils/pdfUtils";
 
 export default function EditBook() {
   const navigate = useNavigate();
@@ -16,12 +14,14 @@ export default function EditBook() {
     penerbit: "",
     isbn: "",
     tahun: "",
-    kategori: "",
+    category_id: "",
     stok: 1,
     status: "Tersedia",
     deskripsi: "",
     jumlah_halaman: ""
   });
+  const [categories, setCategories] = useState([]);
+  const [genres, setGenres] = useState([]);
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [coverPreview, setCoverPreview] = useState(null);
   const [coverFile, setCoverFile] = useState(null);
@@ -31,13 +31,31 @@ export default function EditBook() {
   const [existingPdf, setExistingPdf] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const genres = ["Fiksi", "Non-Fiksi", "Romance", "Fantasy", "Mystery", "Thriller", "Horror", "Sci-Fi", "Petualangan", "Komedi", "Drama", "Sains & Teknologi", "Sejarah", "Biografi", "Anak-anak", "Remaja", "Referensi", "Agama", "Hukum", "Ekonomi & Bisnis", "Psikologi", "Kesehatan", "Puisi", "Filsafat", "Seni & Budaya", "Olahraga", "Kuliner", "Travel"];
-
   const maxYear = new Date().getFullYear() - 1;
 
   useEffect(() => {
+    fetchCategories();
+    fetchGenres();
     fetchBook();
   }, [id]);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await categoriesAPI.getAll();
+      setCategories(response.data || []);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
+
+  const fetchGenres = async () => {
+    try {
+      const response = await genresAPI.getAll();
+      setGenres(response.data || []);
+    } catch (error) {
+      console.error('Error fetching genres:', error);
+    }
+  };
 
   const fetchBook = async () => {
     try {
@@ -51,15 +69,15 @@ export default function EditBook() {
         penerbit: book.penerbit || "",
         isbn: book.isbn || "",
         tahun: book.tahun_terbit || "",
-        kategori: book.kategori.charAt(0).toUpperCase() + book.kategori.slice(1).replace(/_/g, ' '),
+        category_id: book.category_id || "",
         stok: book.stok,
         status: "",
         deskripsi: book.deskripsi || "",
         jumlah_halaman: book.jumlah_halaman || ""
       });
       
-      if (book.genre) {
-        setSelectedGenres(book.genre.split(',').map(g => g.trim()));
+      if (book.genres && Array.isArray(book.genres)) {
+        setSelectedGenres(book.genres.map(g => g.id));
       }
       
       if (book.cover_image) {
@@ -73,6 +91,7 @@ export default function EditBook() {
       }
     } catch (error) {
       console.error('Error:', error);
+      alert('Gagal memuat data buku');
     } finally {
       setLoading(false);
     }
@@ -83,8 +102,12 @@ export default function EditBook() {
     setFormData({ ...formData, [name]: name === 'stok' ? parseInt(value) || 1 : value });
   };
 
-  const toggleGenre = (genre) => {
-    setSelectedGenres(prev => prev.includes(genre) ? prev.filter(g => g !== genre) : [...prev, genre]);
+  const toggleGenre = (genreId) => {
+    setSelectedGenres(prev => 
+      prev.includes(genreId) 
+        ? prev.filter(id => id !== genreId)
+        : [...prev, genreId]
+    );
   };
 
   const handleCoverUpload = (e) => {
@@ -112,47 +135,29 @@ export default function EditBook() {
     const localUrl = URL.createObjectURL(file);
     setPdfPreviewUrl(localUrl);
     
-    // Detect jumlah halaman PASTI dengan PDF.js
-    try {
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      const numPages = pdf.numPages;
+    // Detect jumlah halaman
+    const numPages = await detectPdfPages(file);
+    if (numPages > 0) {
       setFormData({ ...formData, jumlah_halaman: numPages });
-    } catch (error) {
-      console.error('Gagal detect halaman:', error);
     }
   };
 
-  const handlePdfUploadToServer = async (file) => {
-    try {
-      const result = await booksAPI.uploadPreview(file);
-      if (result.numPages) {
-        setFormData({ ...formData, jumlah_halaman: result.numPages });
-      }
-      return result;
-    } catch (error) {
-      console.error('Gagal upload PDF:', error);
-      throw error;
-    }
-  };
 
   const handleSubmit = async () => {
     if (!formData.judul) { alert("Judul buku wajib diisi!"); return; }
     if (!formData.pengarang) { alert("Pengarang wajib diisi!"); return; }
-    if (!formData.kategori) { alert("Kategori wajib diisi!"); return; }
+    if (!formData.category_id) { alert("Kategori wajib diisi!"); return; }
     
     setLoading(true);
     try {
       let coverUrl = existingCover;
       let previewUrl = existingPdf;
       
-      // Upload cover baru jika ada
       if (coverFile) {
         const uploadResult = await booksAPI.uploadCover(coverFile);
         coverUrl = uploadResult.coverUrl;
       }
       
-      // Upload PDF baru jika ada
       if (pdfFile) {
         const uploadResult = await booksAPI.uploadPreview(pdfFile);
         previewUrl = uploadResult.previewUrl;
@@ -171,8 +176,8 @@ export default function EditBook() {
           penerbit: formData.penerbit || null,
           tahun_terbit: formData.tahun ? parseInt(formData.tahun) : null,
           isbn: formData.isbn || null,
-          kategori: formData.kategori.toLowerCase().replace(/ /g, '_'),
-          genre: selectedGenres.join(', ') || null,
+          category_id: formData.category_id ? parseInt(formData.category_id) : null,
+          genre_ids: selectedGenres,
           deskripsi: formData.deskripsi || null,
           stok: parseInt(formData.stok),
           cover_image: coverUrl,
@@ -248,16 +253,11 @@ export default function EditBook() {
                 <div>
                   <label style={{ fontSize: "12px", fontWeight: 600, color: "#374151", display: "block", marginBottom: "5px" }}>Kategori <span style={{ color: "#ef4444" }}>*</span></label>
                   <div style={{ position: "relative" }}>
-                    <select name="kategori" value={formData.kategori} onChange={handleInputChange} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13.5px", outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none" }}>
+                    <select name="category_id" value={formData.category_id} onChange={handleInputChange} style={{ width: "100%", padding: "9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13.5px", outline: "none", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none" }}>
                       <option value="">Pilih kategori...</option>
-                      <option>Novel</option>
-                      <option>Komik</option>
-                      <option>Cerpen</option>
-                      <option>Majalah</option>
-                      <option>Ensiklopedia</option>
-                      <option>Kamus</option>
-                      <option>Biografi</option>
-                      <option>Referensi</option>
+                      {categories.map(category => (
+                        <option key={category.id} value={category.id}>{category.name}</option>
+                      ))}
                     </select>
                     <svg style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} width="10" height="6" viewBox="0 0 10 6" fill="none"><path d="M1 1L5 5L9 1" stroke="#6b7280" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
                   </div>
@@ -280,8 +280,8 @@ export default function EditBook() {
             <div style={{ padding: "20px" }}>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                 {genres.map(genre => (
-                  <div key={genre} onClick={() => toggleGenre(genre)} style={{ padding: "5px 12px", border: "1px solid #e8eaed", borderRadius: "20px", fontSize: "12px", fontWeight: 500, cursor: "pointer", background: selectedGenres.includes(genre) ? "#eff6ff" : "#fff", color: selectedGenres.includes(genre) ? "#2563eb" : "#6b7280", borderColor: selectedGenres.includes(genre) ? "#bfdbfe" : "#e8eaed" }}>
-                    {genre}
+                  <div key={genre.id} onClick={() => toggleGenre(genre.id)} style={{ padding: "5px 12px", border: "1px solid #e8eaed", borderRadius: "20px", fontSize: "12px", fontWeight: 500, cursor: "pointer", background: selectedGenres.includes(genre.id) ? "#eff6ff" : "#fff", color: selectedGenres.includes(genre.id) ? "#2563eb" : "#6b7280", borderColor: selectedGenres.includes(genre.id) ? "#bfdbfe" : "#e8eaed" }}>
+                    {genre.name}
                   </div>
                 ))}
               </div>
@@ -405,8 +405,8 @@ export default function EditBook() {
                 { label: "Penerbit", value: formData.penerbit || "-", color: formData.penerbit ? "#1a1d23" : "#b0b7c3" },
                 { label: "ISBN", value: formData.isbn || "-", color: formData.isbn ? "#1a1d23" : "#b0b7c3" },
                 { label: "Tahun", value: formData.tahun || "-", color: formData.tahun ? "#1a1d23" : "#b0b7c3" },
-                { label: "Kategori", value: formData.kategori || "-", color: formData.kategori ? "#1a1d23" : "#b0b7c3" },
-                { label: "Genre", value: selectedGenres.length ? selectedGenres.join(", ") : "-", color: selectedGenres.length ? "#1a1d23" : "#b0b7c3" },
+                { label: "Kategori", value: categories.find(c => c.id == formData.category_id)?.name || "-", color: formData.category_id ? "#1a1d23" : "#b0b7c3" },
+                { label: "Genre", value: selectedGenres.length ? genres.filter(g => selectedGenres.includes(g.id)).map(g => g.name).join(", ") : "-", color: selectedGenres.length ? "#1a1d23" : "#b0b7c3" },
                 { label: "Stok", value: `${formData.stok} buku`, color: "#1a1d23" }
               ].map((item, i) => (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: i < 7 ? "1px solid #f9fafb" : "none", fontSize: "12.5px" }}>

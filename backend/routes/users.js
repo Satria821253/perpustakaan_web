@@ -1,0 +1,190 @@
+const express = require('express');
+const router = express.Router();
+const db = require('../config/database');
+const { authMiddleware } = require('../middleware/auth');
+
+// ============================================
+// SEARCH ANGGOTA (untuk peminjaman offline)
+// ============================================
+router.get('/search-members', authMiddleware, async (req, res) => {
+  try {
+    const { q } = req.query; // query search
+
+    // Validasi role
+    if (req.user.role !== 'petugas' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya petugas/admin yang bisa akses' });
+    }
+
+    // If no query, return recent members
+    if (!q) {
+      const [members] = await db.query(
+        `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points,
+                (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
+                (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
+         FROM users u
+         INNER JOIN anggota a ON u.id = a.user_id
+         ORDER BY a.tanggal_daftar DESC
+         LIMIT 10`
+      );
+      return res.json({ members });
+    }
+
+    if (q.length < 2) {
+      return res.status(400).json({ error: 'Minimal 2 karakter untuk pencarian' });
+    }
+
+    // Search by nama, email, atau nomor_anggota
+    const [members] = await db.query(
+      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points,
+              (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
+              (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
+       FROM users u
+       INNER JOIN anggota a ON u.id = a.user_id
+       WHERE u.nama LIKE ? OR u.email LIKE ? OR a.nomor_anggota LIKE ?
+       LIMIT 10`,
+      [`%${q}%`, `%${q}%`, `%${q}%`]  
+    );
+
+    res.json({ members });
+
+  } catch (error) {
+    console.error('Search members error:', error);
+    res.status(500).json({ error: 'Gagal mencari anggota' });
+  }
+});
+
+// ============================================
+// GET DETAIL ANGGOTA (untuk validasi sebelum pinjam)
+// ============================================
+router.get('/members/:id', authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Validasi role
+    if (req.user.role !== 'petugas' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya petugas/admin yang bisa akses' });
+    }
+
+    // Get member info
+    const [member] = await db.query(
+      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points, a.tanggal_daftar
+       FROM users u
+       INNER JOIN anggota a ON u.id = a.user_id
+       WHERE u.id = ?`,
+      [id]
+    );
+
+    if (!member[0]) {
+      return res.status(404).json({ error: 'Anggota tidak ditemukan' });
+    }
+
+    // Get borrowing stats
+    const [stats] = await db.query(
+      `SELECT 
+        COUNT(CASE WHEN status = 'dipinjam' THEN 1 END) as buku_dipinjam,
+        COUNT(CASE WHEN status = 'terlambat' THEN 1 END) as buku_terlambat,
+        COUNT(CASE WHEN denda > 0 AND denda_dibayar = FALSE THEN 1 END) as denda_aktif,
+        SUM(CASE WHEN denda > 0 AND denda_dibayar = FALSE THEN denda ELSE 0 END) as total_denda
+       FROM borrowings b
+       INNER JOIN anggota a ON b.anggota_id = a.id
+       WHERE a.user_id = ?`,
+      [id]
+    );
+
+    // Get active borrowings
+    const [activeBorrowings] = await db.query(
+      `SELECT b.id, b.tanggal_pinjam, b.tanggal_kembali, b.status, b.denda,
+              bk.judul, bk.cover_image,
+              DATEDIFF(b.tanggal_kembali, CURDATE()) as hari_tersisa
+       FROM borrowings b
+       INNER JOIN anggota a ON b.anggota_id = a.id
+       INNER JOIN books bk ON b.book_id = bk.id
+       WHERE a.user_id = ? AND b.status IN ('dipinjam', 'terlambat')
+       ORDER BY b.tanggal_pinjam DESC`,
+      [id]
+    );
+
+    res.json({
+      member: member[0],
+      stats: stats[0],
+      active_borrowings: activeBorrowings
+    });
+
+  } catch (error) {
+    console.error('Get member detail error:', error);
+    res.status(500).json({ error: 'Gagal mengambil detail anggota' });
+  }
+});
+
+// ============================================
+// GET LIST SEMUA ANGGOTA (untuk admin)
+// ============================================
+router.get('/members', authMiddleware, async (req, res) => {
+  try {
+    const { page = 1, limit = 20, status, search } = req.query;
+    const offset = (page - 1) * limit;
+
+    // Validasi role
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya admin yang bisa akses' });
+    }
+
+    let query = `
+      SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points, a.tanggal_daftar,
+             (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
+             (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
+      FROM users u
+      INNER JOIN anggota a ON u.id = a.user_id
+      WHERE 1=1
+    `;
+
+    const params = [];
+
+    if (status) {
+      query += ' AND a.status = ?';
+      params.push(status);
+    }
+
+    if (search) {
+      query += ' AND (u.nama LIKE ? OR u.email LIKE ? OR a.nomor_anggota LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    query += ' ORDER BY a.tanggal_daftar DESC LIMIT ? OFFSET ?';
+    params.push(parseInt(limit), offset);
+
+    const [members] = await db.query(query, params);
+
+    // Get total count
+    let countQuery = 'SELECT COUNT(*) as total FROM users u INNER JOIN anggota a ON u.id = a.user_id WHERE 1=1';
+    const countParams = [];
+
+    if (status) {
+      countQuery += ' AND a.status = ?';
+      countParams.push(status);
+    }
+
+    if (search) {
+      countQuery += ' AND (u.nama LIKE ? OR u.email LIKE ? OR a.nomor_anggota LIKE ?)';
+      countParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    const [countResult] = await db.query(countQuery, countParams);
+
+    res.json({
+      members,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: countResult[0].total,
+        totalPages: Math.ceil(countResult[0].total / limit)
+      }
+    });
+
+  } catch (error) {
+    console.error('Get members error:', error);
+    res.status(500).json({ error: 'Gagal mengambil data anggota' });
+  }
+});
+
+module.exports = router;

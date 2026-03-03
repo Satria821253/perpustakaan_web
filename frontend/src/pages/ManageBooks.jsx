@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { booksAPI } from "../services/api";
+import { booksAPI, categoriesAPI, genresAPI } from "../services/api";
+import { getGenreStyle, getStatusStyle, getBookGradient, getInitials } from "../utils/colorUtils";
 import "../styles/dashboard.css";
 
 export default function ManageBooks() {
@@ -18,32 +19,11 @@ export default function ManageBooks() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ total: 0, tersedia: 0, dipinjam: 0, kritis: 0 });
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0 });
-  const [categoryStats, setCategoryStats] = useState({});
+  const [deleteModal, setDeleteModal] = useState({ show: false, bookId: null, bookTitle: '' });
+  const [categories, setCategories] = useState([]);
+  const [genres, setGenres] = useState([]);
 
-  useEffect(() => {
-    fetchBooks();
-  }, [searchQuery, sortBy, selectedCategory, selectedGenre, selectedStatus, pagination.page]);
-
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const fetchStats = async () => {
-    try {
-      const data = await booksAPI.getStats();
-      setStats({
-        total: data.total,
-        tersedia: data.tersedia,
-        dipinjam: data.dipinjam,
-        kritis: data.kritis
-      });
-      setCategoryStats(data.categoryStats || {});
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  };
-
-  const fetchBooks = async () => {
+  const fetchBooks = useCallback(async () => {
     setLoading(true);
     try {
       const params = {
@@ -64,7 +44,49 @@ export default function ManageBooks() {
     } finally {
       setLoading(false);
     }
-  }; // "list" or "grid"
+  }, [searchQuery, sortBy, selectedCategory, selectedGenre, selectedStatus, pagination.page, pagination.limit]);
+
+  const fetchStats = async () => {
+    try {
+      const data = await booksAPI.getStats();
+      setStats({
+        total: data.total,
+        tersedia: data.tersedia,
+        dipinjam: data.dipinjam,
+        kritis: data.kritis
+      });
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+    }
+  };
+
+  const fetchCategories = async () => {
+    try {
+      const response = await categoriesAPI.getAll(false);
+      setCategories(response.data || []);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
+
+  const fetchGenres = async () => {
+    try {
+      const response = await genresAPI.getAll(false);
+      setGenres(response.data || []);
+    } catch (error) {
+      console.error('Error fetching genres:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchBooks();
+  }, [fetchBooks]);
+
+  useEffect(() => {
+    fetchStats();
+    fetchCategories();
+    fetchGenres();
+  }, []);
 
   const handleSelectAll = () => {
     if (selectAll) {
@@ -83,22 +105,65 @@ export default function ManageBooks() {
     }
   };
 
-  const getInitials = (title) => {
-    return title.split(' ').slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  const handleDeleteClick = (book) => {
+    setDeleteModal({ show: true, bookId: book.id, bookTitle: book.judul });
   };
 
-  const getColorGradient = (index) => {
-    const colors = [
-      "linear-gradient(135deg,#3b82f6,#1d4ed8)",
-      "linear-gradient(135deg,#10b981,#047857)",
-      "linear-gradient(135deg,#8b5cf6,#6d28d9)",
-      "linear-gradient(135deg,#f59e0b,#b45309)",
-      "linear-gradient(135deg,#ef4444,#b91c1c)",
-      "linear-gradient(135deg,#06b6d4,#0e7490)",
-      "linear-gradient(135deg,#ec4899,#be185d)",
-      "linear-gradient(135deg,#64748b,#334155)"
-    ];
-    return colors[index % colors.length];
+  const handleDeleteConfirm = async () => {
+    try {
+      await booksAPI.delete(deleteModal.bookId);
+      setDeleteModal({ show: false, bookId: null, bookTitle: '' });
+      fetchBooks();
+      fetchStats();
+    } catch (error) {
+      console.error('Error deleting book:', error);
+      alert('Gagal menghapus buku');
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteModal({ show: false, bookId: null, bookTitle: '' });
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedBooks.length === 0) return;
+    
+    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedBooks.length} buku yang dipilih?`)) {
+      try {
+        await Promise.all(selectedBooks.map(id => booksAPI.delete(id)));
+        setSelectedBooks([]);
+        setSelectAll(false);
+        fetchBooks();
+        fetchStats();
+      } catch (error) {
+        console.error('Error deleting books:', error);
+        alert('Gagal menghapus beberapa buku');
+      }
+    }
+  };
+
+  const getBadges = (book) => {
+    const badges = [];
+    const rating = parseFloat(book.rating || 0);
+    const totalDipinjam = parseInt(book.total_dipinjam || 0);
+    const totalDibaca = parseInt(book.total_dibaca || 0);
+    
+    // Top Rated badge
+    if (rating >= 4.5 && book.total_rating >= 1) {
+      badges.push({ text: "⭐ Top Rated", bg: "#fef3c7", color: "#d97706" });
+    }
+    
+    // Popular badge
+    if (totalDipinjam >= 20) {
+      badges.push({ text: "🔥 Popular", bg: "#fef2f2", color: "#ef4444" });
+    }
+    
+    // Trending badge (high read activity)
+    if (totalDibaca >= 50) {
+      badges.push({ text: "📈 Trending", bg: "#f0fdf4", color: "#16a34a" });
+    }
+    
+    return badges;
   };
 
   return (
@@ -118,25 +183,25 @@ export default function ManageBooks() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "14px 16px", display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", background: "#eff6ff", color: "#2563eb" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <i className="fas fa-book" style={{ fontSize: "17px" }}></i>
           </div>
           <div>
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{stats.total}</div>
-            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Total Koleksi</div>
+            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Total Buku</div>
           </div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "14px 16px", display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", color: "#16a34a" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <i className="fas fa-check-circle" style={{ fontSize: "17px" }}></i>
           </div>
           <div>
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{stats.tersedia}</div>
-            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Tersedia</div>
+            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Bisa Dipinjam</div>
           </div>
         </div>
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "14px 16px", display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fffbeb", color: "#d97706" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+            <i className="fas fa-book-reader" style={{ fontSize: "17px" }}></i>
           </div>
           <div>
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{stats.dipinjam}</div>
@@ -145,11 +210,11 @@ export default function ManageBooks() {
         </div>
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "14px 16px", display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "36px", height: "36px", borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff1f2", color: "#ef4444" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <i className="fas fa-exclamation-triangle" style={{ fontSize: "17px" }}></i>
           </div>
           <div>
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{stats.kritis}</div>
-            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Stok Kritis (≤2)</div>
+            <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "1px" }}>Stok Menipis</div>
           </div>
         </div>
       </div>
@@ -160,28 +225,32 @@ export default function ManageBooks() {
           <svg style={{ position: "absolute", left: "11px", top: "50%", transform: "translateY(-50%)", color: "#b0b7c3", pointerEvents: "none" }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} type="text" placeholder="Cari judul, pengarang, atau ISBN..." style={{ width: "100%", padding: "9px 12px 9px 34px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13.5px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#1a1d23", outline: "none" }} />
         </div>
-        <select value={selectedGenre} onChange={(e) => setSelectedGenre(e.target.value)} style={{ padding: "9px 32px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "140px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none", backgroundImage: "url('data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E')", backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center" }}>
-          <option value="all">Semua Genre</option>
-          <option value="Fiksi">Fiksi</option>
-          <option value="Romance">Romance</option>
-          <option value="Fantasy">Fantasy</option>
-          <option value="Mystery">Mystery</option>
-          <option value="Thriller">Thriller</option>
-          <option value="Horror">Horror</option>
-          <option value="Sci-Fi">Sci-Fi</option>
-          <option value="Remaja">Remaja</option>
-          <option value="Anak-anak">Anak-anak</option>
-        </select>
-        <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} style={{ padding: "9px 32px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "140px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none", backgroundImage: "url('data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E')", backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center" }}>
-          <option value="all">Semua Status</option>
-          <option value="tersedia">Tersedia</option>
-          <option value="habis">Habis</option>
-        </select>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ padding: "9px 32px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "120px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none", backgroundImage: "url('data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E')", backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center" }}>
-          <option value="newest">Urutkan: Terbaru</option>
-          <option value="popular">Terpopuler</option>
-          <option value="rating">Rating Tertinggi</option>
-        </select>
+        <div style={{ position: "relative" }}>
+          <select value={selectedGenre} onChange={(e) => setSelectedGenre(e.target.value)} style={{ padding: "9px 28px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "140px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}>
+            <option value="all">Semua Genre</option>
+            {genres.map(genre => (
+              <option key={genre.id} value={genre.slug}>{genre.name}</option>
+            ))}
+          </select>
+          <i className="fas fa-chevron-down" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", fontSize: "10px", color: "#6b7280", pointerEvents: "none" }}></i>
+        </div>
+        <div style={{ position: "relative" }}>
+          <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} style={{ padding: "9px 28px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "140px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}>
+            <option value="all">Semua Status</option>
+            <option value="tersedia">Tersedia</option>
+            <option value="habis">Habis</option>
+          </select>
+          <i className="fas fa-chevron-down" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", fontSize: "10px", color: "#6b7280", pointerEvents: "none" }}></i>
+        </div>
+        <div style={{ position: "relative" }}>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ padding: "9px 28px 9px 12px", border: "1px solid #e8eaed", borderRadius: "8px", fontSize: "13px", fontFamily: "'Inter', sans-serif", background: "#fff", color: "#374151", cursor: "pointer", outline: "none", minWidth: "120px", WebkitAppearance: "none", MozAppearance: "none", appearance: "none" }}>
+            <option value="newest">Terbaru</option>
+            <option value="popular">Terpopuler</option>
+            <option value="rating">Rating Tertinggi</option>
+            <option value="most_read">Paling Banyak Dibaca</option>
+          </select>
+          <i className="fas fa-chevron-down" style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", fontSize: "10px", color: "#6b7280", pointerEvents: "none" }}></i>
+        </div>
       </div>
 
       {/* FILTER CHIPS */}
@@ -192,26 +261,18 @@ export default function ManageBooks() {
         >
           Semua ({stats.total})
         </div>
-        {Object.entries({
-          novel: 'Novel',
-          komik: 'Komik',
-          cerpen: 'Cerpen',
-          majalah: 'Majalah',
-          ensiklopedia: 'Ensiklopedia',
-          buku_pelajaran: 'Buku Pelajaran',
-          biografi: 'Biografi'
-        }).map(([key, label]) => (
+        {categories.map(category => (
           <div 
-            key={key}
-            onClick={() => { setSelectedCategory(key); setSelectedGenre("all"); }}
-            style={{ padding: "5px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 500, cursor: "pointer", border: selectedCategory === key ? "1px solid #bfdbfe" : "1px solid #e8eaed", background: selectedCategory === key ? "#eff6ff" : "#fff", color: selectedCategory === key ? "#2563eb" : "#6b7280" }}
+            key={category.id}
+            onClick={() => { setSelectedCategory(category.slug); setSelectedGenre("all"); }}
+            style={{ padding: "5px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 500, cursor: "pointer", border: selectedCategory === category.slug ? "1px solid #bfdbfe" : "1px solid #e8eaed", background: selectedCategory === category.slug ? "#eff6ff" : "#fff", color: selectedCategory === category.slug ? "#2563eb" : "#6b7280" }}
           >
-            {label} ({categoryStats[key] || 0})
+            {category.name} ({category.book_count || 0})
           </div>
         ))}
       </div>
 
-        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
+      <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px", borderBottom: "1px solid #f3f4f6" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <div style={{ fontSize: "12.5px", color: "#8b92a5" }}>Menampilkan <strong style={{ color: "#1a1d23" }}>{books.length > 0 ? ((pagination.page - 1) * pagination.limit + 1) : 0}–{Math.min(pagination.page * pagination.limit, pagination.total)}</strong> dari <strong style={{ color: "#1a1d23" }}>{pagination.total}</strong> buku</div>
@@ -224,7 +285,7 @@ export default function ManageBooks() {
             {selectedBooks.length > 0 && (
               <>
                 <div style={{ padding: "4px 10px", borderRadius: "6px", background: "#eff6ff", color: "#2563eb", fontSize: "12px", fontWeight: 500 }}>{selectedBooks.length} dipilih</div>
-                <button style={{ padding: "6px 12px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fff", color: "#ef4444", fontSize: "12px", fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", gap: "5px", transition: "all 0.12s" }}>
+                <button onClick={handleBulkDelete} style={{ padding: "6px 12px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fff", color: "#ef4444", fontSize: "12px", fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", gap: "5px", transition: "all 0.12s" }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                   Hapus Terpilih
                 </button>
@@ -253,36 +314,37 @@ export default function ManageBooks() {
               </th>
               <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Buku</th>
               <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Kategori</th>
-              <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Tahun Terbit</th>
+              <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Rating</th>
               <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Stok</th>
               <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Dipinjam</th>
+              <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Dibaca</th>
               <th style={{ textAlign: "left", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Status</th>
               <th style={{ textAlign: "center", padding: "11px 16px", fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", whiteSpace: "nowrap" }}>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#8b92a5" }}>Memuat data...</td></tr>
+              <tr><td colSpan="10" style={{ textAlign: "center", padding: "40px", color: "#8b92a5" }}>Memuat data...</td></tr>
             ) : books.length === 0 ? (
-              <tr><td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#8b92a5" }}>Tidak ada data buku</td></tr>
+              <tr><td colSpan="10" style={{ textAlign: "center", padding: "40px", color: "#8b92a5" }}>Tidak ada data buku</td></tr>
             ) : (
               books.map((book, index) => {
                 const stockPercent = book.stok > 0 ? 100 : 0;
                 const stockColor = book.stok === 0 ? "#ef4444" : book.stok <= 2 ? "#d97706" : "#16a34a";
-                const statusStyle = book.status === "tersedia" ? { bg: "#f0fdf4", color: "#16a34a" } : book.status === "habis" ? { bg: "#fff1f2", color: "#ef4444" } : { bg: "#fffbeb", color: "#d97706" };
+                const statusStyle = getStatusStyle(book.status);
                 const statusText = book.status === "tersedia" ? "Tersedia" : book.status === "habis" ? "Habis" : "Rusak";
                 
                 return (
-                  <tr key={book.id} style={{ borderBottom: "1px solid #f9fafb", transition: "background 0.1s" }}>
+                  <tr key={book.id} style={{ borderBottom: "1px solid #f9fafb", transition: "background 0.1s", cursor: "pointer" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                     <td style={{ padding: "13px 8px 13px 16px" }}>
                       <input type="checkbox" checked={selectedBooks.includes(book.id)} onChange={() => handleSelectBook(book.id)} style={{ accentColor: "#2563eb", cursor: "pointer" }} />
                     </td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "11px" }}>
                         {book.cover_image ? (
-                          <img src={book.cover_image} alt={book.judul} style={{ width: "36px", height: "48px", borderRadius: "4px", objectFit: "cover", flexShrink: 0 }} />
+                          <img src={book.cover_image} alt={book.judul} style={{ width: "48px", height: "64px", borderRadius: "4px", objectFit: "cover", flexShrink: 0 }} />
                         ) : (
-                          <div style={{ width: "36px", height: "48px", borderRadius: "4px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", fontWeight: 700, color: "white", letterSpacing: "0.3px", background: getColorGradient(index) }}>{getInitials(book.judul)}</div>
+                          <div style={{ width: "48px", height: "64px", borderRadius: "4px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "12px", fontWeight: 700, color: "white", letterSpacing: "0.3px", background: getBookGradient(index) }}>{getInitials(book.judul)}</div>
                         )}
                         <div>
                           <div style={{ fontSize: "13px", fontWeight: 500, color: "#1a1d23" }}>{book.judul}</div>
@@ -290,21 +352,7 @@ export default function ManageBooks() {
                           <div style={{ display: "flex", gap: "4px", marginTop: "4px", flexWrap: "wrap" }}>
                             {book.genre && book.genre.split(',').map((g, i) => {
                               const genre = g.trim();
-                              const colors = {
-                                'Romance': { bg: '#fce7f3', color: '#ec4899' },
-                                'Fantasy': { bg: '#ede9fe', color: '#8b5cf6' },
-                                'Mystery': { bg: '#dbeafe', color: '#3b82f6' },
-                                'Thriller': { bg: '#fee2e2', color: '#ef4444' },
-                                'Horror': { bg: '#fef3c7', color: '#f59e0b' },
-                                'Sci-Fi': { bg: '#d1fae5', color: '#10b981' },
-                                'Fiksi': { bg: '#e0e7ff', color: '#6366f1' },
-                                'Non-Fiksi': { bg: '#f3f4f6', color: '#6b7280' },
-                                'Remaja': { bg: '#fef3c7', color: '#d97706' },
-                                'Anak-anak': { bg: '#fce7f3', color: '#ec4899' },
-                                'Biografi': { bg: '#dbeafe', color: '#3b82f6' },
-                                'Sejarah': { bg: '#fef2f2', color: '#dc2626' }
-                              };
-                              const style = colors[genre] || { bg: '#f3f4f6', color: '#6b7280' };
+                              const style = getGenreStyle(genre);
                               return (
                                 <span key={i} style={{ padding: '2px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 500, background: style.bg, color: style.color }}>{genre}</span>
                               );
@@ -316,9 +364,19 @@ export default function ManageBooks() {
                       </div>
                     </td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
-                      <span style={{ display: "inline-block", padding: "3px 9px", borderRadius: "5px", fontSize: "11px", fontWeight: 500, background: "#eff6ff", color: "#2563eb" }}>{book.kategori}</span>
+                      <span style={{ display: "inline-block", padding: "3px 9px", borderRadius: "5px", fontSize: "11px", fontWeight: 500, background: "#eff6ff", color: "#2563eb" }}>{book.category_name || book.kategori}</span>
                     </td>
-                    <td style={{ padding: "13px 16px", fontSize: "13px", color: "#6b7280", verticalAlign: "middle" }}>{book.tahun_terbit || '-'}</td>
+                    <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
+                      {book.rating > 0 ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                          <span style={{ color: "#f59e0b", fontSize: "14px" }}>⭐</span>
+                          <span style={{ fontWeight: 600, color: "#1a1d23" }}>{parseFloat(book.rating).toFixed(1)}</span>
+                          <span style={{ fontSize: "11px", color: "#9ca3af" }}>({book.total_rating})</span>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: "12px", color: "#9ca3af" }}>Belum ada</span>
+                      )}
+                    </td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         <span style={{ fontWeight: 600, color: "#1a1d23", minWidth: "20px" }}>{book.stok}</span>
@@ -328,6 +386,7 @@ export default function ManageBooks() {
                       </div>
                     </td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#6b7280", verticalAlign: "middle" }}>{book.total_dipinjam || 0}</td>
+                    <td style={{ padding: "13px 16px", fontSize: "13px", color: "#6b7280", verticalAlign: "middle" }}>{book.total_dibaca || 0}</td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "4px 10px", borderRadius: "6px", fontSize: "11.5px", fontWeight: 500, whiteSpace: "nowrap", background: statusStyle.bg, color: statusStyle.color }}>
                         <span style={{ width: "6px", height: "6px", borderRadius: "50%", flexShrink: 0, background: statusStyle.color }}></span>
@@ -336,18 +395,13 @@ export default function ManageBooks() {
                     </td>
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "4px", justifyContent: "center" }}>
-                        {book.preview_pdf && (
-                          <button onClick={() => window.open(book.preview_pdf, '_blank')} title="Preview PDF" style={{ width: "30px", height: "30px", borderRadius: "7px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#dc2626", transition: "all 0.12s" }}>
-                            <i className="fas fa-file-pdf" style={{ fontSize: "13px" }}></i>
-                          </button>
-                        )}
                         <button onClick={() => navigate(`/dashboard/books/${book.id}`)} title="Lihat Detail" style={{ width: "30px", height: "30px", borderRadius: "7px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", transition: "all 0.12s" }}>
                           <i className="fas fa-eye" style={{ fontSize: "13px" }}></i>
                         </button>
                         <button onClick={() => navigate(`/dashboard/books/edit/${book.id}`)} title="Edit" style={{ width: "30px", height: "30px", borderRadius: "7px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", transition: "all 0.12s" }}>
                           <i className="fas fa-edit" style={{ fontSize: "13px" }}></i>
                         </button>
-                        <button title="Hapus" style={{ width: "30px", height: "30px", borderRadius: "7px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", transition: "all 0.12s" }}>
+                        <button onClick={() => handleDeleteClick(book)} title="Hapus" style={{ width: "30px", height: "30px", borderRadius: "7px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", transition: "all 0.12s" }}>
                           <i className="fas fa-trash" style={{ fontSize: "13px" }}></i>
                         </button>
                       </div>
@@ -361,19 +415,23 @@ export default function ManageBooks() {
         ) : (
           <div style={{ padding: "20px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
             {books.map((book) => {
-              const stockPercent = (book.stock / book.total) * 100;
-              const stockColor = book.stock === 0 ? "#ef4444" : book.stock <= 2 ? "#d97706" : "#16a34a";
-              const statusStyle = book.status === "tersedia" ? { bg: "#f0fdf4", color: "#16a34a" } : book.status === "terbatas" ? { bg: "#fffbeb", color: "#d97706" } : { bg: "#fff1f2", color: "#ef4444" };
-              const statusText = book.status === "tersedia" ? "Tersedia" : book.status === "terbatas" ? "Terbatas" : "Habis";
+              const badges = getBadges(book);
               
               return (
-                <div key={book.id} style={{ border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", background: "#fff", transition: "all 0.2s", cursor: "pointer", position: "relative" }}>
-                  <input type="checkbox" checked={selectedBooks.includes(book.id)} onChange={() => handleSelectBook(book.id)} style={{ position: "absolute", top: "12px", right: "12px", accentColor: "#2563eb", cursor: "pointer", width: "16px", height: "16px" }} />
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
+                <div key={book.id} style={{ border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", background: "#fff", transition: "all 0.2s", cursor: "pointer", position: "relative" }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#2563eb"; e.currentTarget.style.boxShadow = "0 4px 12px rgba(37,99,235,0.1)"; e.currentTarget.style.transform = "translateY(-2px)"; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#e8eaed"; e.currentTarget.style.boxShadow = "none"; e.currentTarget.style.transform = "none"; }}>
+                  <input type="checkbox" checked={selectedBooks.includes(book.id)} onChange={() => handleSelectBook(book.id)} style={{ position: "absolute", top: "12px", left: "12px", accentColor: "#2563eb", cursor: "pointer", width: "16px", height: "16px", zIndex: 10 }} />
+                  {badges.length > 0 && (
+                    <div style={{ position: "absolute", top: "12px", right: "12px", display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-end" }}>
+                      {badges.map((badge, i) => (
+                        <span key={i} style={{ padding: '3px 7px', borderRadius: '4px', fontSize: '9px', fontWeight: 600, background: badge.bg, color: badge.color, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>{badge.text}</span>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", marginTop: "28px" }}>
                     {book.cover_image ? (
                       <img src={book.cover_image} alt={book.judul} style={{ width: "80px", height: "110px", borderRadius: "6px", objectFit: "cover" }} />
                     ) : (
-                      <div style={{ width: "80px", height: "110px", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700, color: "white", letterSpacing: "1px", background: getColorGradient(book.id) }}>{getInitials(book.judul)}</div>
+                      <div style={{ width: "80px", height: "110px", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700, color: "white", letterSpacing: "1px", background: getBookGradient(book.id) }}>{getInitials(book.judul)}</div>
                     )}
                     <div style={{ textAlign: "center", width: "100%" }}>
                       <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23", marginBottom: "4px", lineHeight: "1.3" }}>{book.judul}</div>
@@ -382,21 +440,7 @@ export default function ManageBooks() {
                         <div style={{ display: "flex", gap: "4px", justifyContent: "center", marginBottom: "4px", flexWrap: "wrap" }}>
                           {book.genre.split(',').map((g, i) => {
                             const genre = g.trim();
-                            const colors = {
-                              'Romance': { bg: '#fce7f3', color: '#ec4899' },
-                              'Fantasy': { bg: '#ede9fe', color: '#8b5cf6' },
-                              'Mystery': { bg: '#dbeafe', color: '#3b82f6' },
-                              'Thriller': { bg: '#fee2e2', color: '#ef4444' },
-                              'Horror': { bg: '#fef3c7', color: '#f59e0b' },
-                              'Sci-Fi': { bg: '#d1fae5', color: '#10b981' },
-                              'Fiksi': { bg: '#e0e7ff', color: '#6366f1' },
-                              'Non-Fiksi': { bg: '#f3f4f6', color: '#6b7280' },
-                              'Remaja': { bg: '#fef3c7', color: '#d97706' },
-                              'Anak-anak': { bg: '#fce7f3', color: '#ec4899' },
-                              'Biografi': { bg: '#dbeafe', color: '#3b82f6' },
-                              'Sejarah': { bg: '#fef2f2', color: '#dc2626' }
-                            };
-                            const style = colors[genre] || { bg: '#f3f4f6', color: '#6b7280' };
+                            const style = getGenreStyle(genre);
                             return (
                               <span key={i} style={{ padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 500, background: style.bg, color: style.color }}>{genre}</span>
                             );
@@ -406,18 +450,36 @@ export default function ManageBooks() {
                       {book.jumlah_halaman > 0 && <div style={{ fontSize: "10px", color: "#9ca3af", marginBottom: "4px" }}>{book.jumlah_halaman} halaman</div>}
                       <div style={{ fontSize: "10px", color: "#b0b7c3", marginBottom: "8px", fontFamily: "monospace" }}>{book.isbn}</div>
                       <div style={{ display: "flex", gap: "6px", justifyContent: "center", marginBottom: "8px" }}>
-                        <span style={{ padding: "3px 8px", borderRadius: "5px", fontSize: "10px", fontWeight: 500, background: "#eff6ff", color: "#2563eb" }}>{book.kategori}</span>
+                        <span style={{ padding: "3px 8px", borderRadius: "5px", fontSize: "10px", fontWeight: 500, background: "#eff6ff", color: "#2563eb" }}>{book.category_name || book.kategori}</span>
                         <span style={{ padding: "3px 8px", borderRadius: "5px", fontSize: "10px", fontWeight: 500, background: "#f3f4f6", color: "#6b7280" }}>{book.tahun_terbit}</span>
                       </div>
                     </div>
                   </div>
                   <div style={{ borderTop: "1px solid #f3f4f6", paddingTop: "12px", marginTop: "12px" }}>
+                    {book.rating > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                        <span style={{ fontSize: "11px", color: "#8b92a5" }}>Rating</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                          <span style={{ color: "#f59e0b", fontSize: "12px" }}>⭐</span>
+                          <span style={{ fontWeight: 600, color: "#1a1d23", fontSize: "11px" }}>{parseFloat(book.rating).toFixed(1)}</span>
+                          <span style={{ fontSize: "10px", color: "#9ca3af" }}>({book.total_rating})</span>
+                        </div>
+                      </div>
+                    )}
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                       <span style={{ fontSize: "11px", color: "#8b92a5" }}>Stok</span>
                       <span style={{ fontSize: "12px", fontWeight: 600, color: "#1a1d23" }}>{book.stok}</span>
                     </div>
                     <div style={{ width: "100%", height: "4px", background: "#f3f4f6", borderRadius: "4px", overflow: "hidden", marginBottom: "8px" }}>
                       <div style={{ height: "100%", width: `${book.stok > 0 ? 100 : 0}%`, borderRadius: "4px", background: book.stok === 0 ? "#ef4444" : book.stok <= 2 ? "#d97706" : "#16a34a" }}></div>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                      <span style={{ fontSize: "11px", color: "#8b92a5" }}>Dipinjam</span>
+                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#1a1d23" }}>{book.total_dipinjam || 0}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                      <span style={{ fontSize: "11px", color: "#8b92a5" }}>Dibaca</span>
+                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#1a1d23" }}>{book.total_dibaca || 0}</span>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                       <span style={{ fontSize: "11px", color: "#8b92a5" }}>Status</span>
@@ -427,18 +489,13 @@ export default function ManageBooks() {
                       </span>
                     </div>
                     <div style={{ display: "flex", gap: "6px" }}>
-                      {book.preview_pdf && (
-                        <button onClick={() => window.open(book.preview_pdf, '_blank')} title="Preview PDF" style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #fecaca", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#dc2626", fontSize: "12px", gap: "4px" }}>
-                          <i className="fas fa-file-pdf" style={{ fontSize: "11px" }}></i>
-                        </button>
-                      )}
                       <button onClick={() => navigate(`/dashboard/books/${book.id}`)} title="Lihat Detail" style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", fontSize: "12px", gap: "4px" }}>
                         <i className="fas fa-eye" style={{ fontSize: "11px" }}></i>
                       </button>
                       <button onClick={() => navigate(`/dashboard/books/edit/${book.id}`)} title="Edit" style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", fontSize: "12px", gap: "4px" }}>
                         <i className="fas fa-edit" style={{ fontSize: "11px" }}></i>
                       </button>
-                      <button title="Hapus" style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", fontSize: "12px", gap: "4px" }}>
+                      <button onClick={() => handleDeleteClick(book)} title="Hapus" style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280", fontSize: "12px", gap: "4px" }}>
                         <i className="fas fa-trash" style={{ fontSize: "11px" }}></i>
                       </button>
                     </div>
@@ -494,6 +551,38 @@ export default function ManageBooks() {
         </div>
       </div>
 
+      {/* DELETE CONFIRMATION MODAL */}
+      {deleteModal.show && (
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: "white", borderRadius: "12px", padding: "24px", maxWidth: "400px", width: "90%", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
+              <div style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#fef2f2", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="15" y1="9" x2="9" y2="15"/>
+                  <line x1="9" y1="9" x2="15" y2="15"/>
+                </svg>
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#1a1d23" }}>Konfirmasi Hapus</h3>
+                <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "#6b7280" }}>Tindakan ini tidak dapat dibatalkan</p>
+              </div>
+            </div>
+            <p style={{ margin: "0 0 20px 0", fontSize: "14px", color: "#374151", lineHeight: "1.5" }}>
+              Apakah Anda yakin ingin menghapus buku <strong>"{deleteModal.bookTitle}"</strong>? 
+              Semua data terkait buku ini akan dihapus secara permanen.
+            </p>
+            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+              <button onClick={handleDeleteCancel} style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #e5e7eb", background: "white", color: "#374151", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
+                Batal
+              </button>
+              <button onClick={handleDeleteConfirm} style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#ef4444", color: "white", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
+                Hapus Buku
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </DashboardLayout>
   );

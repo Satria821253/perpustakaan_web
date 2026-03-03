@@ -3,68 +3,165 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
 import DashboardAdmin from "./pages/DashboardAdmin";
+import DashboardPetugas from "./pages/DashboardPetugas";
+import PinjamOffline from "./pages/PinjamOffline";
 import ExtensionRequests from "./pages/ExtensionRequests";
 import ManageBooks from "./pages/ManageBooks";
+import BookCatalog from "./pages/BookCatalog";
+import ManageCategories from "./pages/ManageCategories";
+import ManageGenres from "./pages/ManageGenres";
+import AddCategory from "./pages/AddCategory";
+import AddGenre from "./pages/AddGenre";
 import AddBook from "./pages/AddBook";
 import BookDetail from "./pages/BookDetail";
 import EditBook from "./pages/EditBook";
+import Reports from "./pages/Reports";
+import AnalyticsBuku from "./pages/AnalyticsBuku";
+import LaporanPeminjaman from "./pages/LaporanPeminjaman";
+import LaporanKeuangan from "./pages/LaporanKeuangan";
+import LaporanPengguna from "./pages/LaporanPengguna";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import "./App.css";
 
+// Define roles outside component to avoid re-creating arrays
+const ADMIN_ROLES = ["admin"];
+const PETUGAS_ROLES = ["petugas"];
+const ADMIN_PETUGAS_ROLES = ["admin", "petugas"];
+
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem("token"));
+  const [userRole, setUserRole] = useState(() => {
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    return user.role || null;
+  });
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    setIsLoggedIn(!!token);
-
     const handleStorageChange = () => {
       const token = localStorage.getItem("token");
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
       setIsLoggedIn(!!token);
+      setUserRole(user.role || null);
     };
 
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
+  const getDashboardPath = () => {
+    if (userRole === "admin") return "/dashboard/admin";
+    if (userRole === "petugas") return "/dashboard/petugas";
+    return "/dashboard/admin";
+  };
+
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={isLoggedIn ? <Navigate to="/dashboard" /> : <Login setIsLoggedIn={setIsLoggedIn} />} />
-        <Route path="/dashboard" element={
-          <ProtectedRoute>
-            <Navigate to="/dashboard/admin" />
-          </ProtectedRoute>
-        } />
+        <Route path="/login" element={isLoggedIn ? <Navigate to={getDashboardPath()} replace /> : <Login setIsLoggedIn={setIsLoggedIn} />} />
+        <Route path="/dashboard" element={<Navigate to={getDashboardPath()} replace />} />
         <Route path="/dashboard/admin" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <DashboardAdmin />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/extension-requests" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <ExtensionRequests />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/books" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <ManageBooks />
           </ProtectedRoute>
         } />
+        <Route path="/dashboard/categories" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <ManageCategories />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/genres" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <ManageGenres />
+          </ProtectedRoute>
+        } />
+        <Route path="/add-category" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <AddCategory />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/categories/edit/:id" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <AddCategory />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/genres/add" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <AddGenre />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/genres/edit/:id" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <AddGenre />
+          </ProtectedRoute>
+        } />
         <Route path="/add-book" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <AddBook />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/books/:id" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_PETUGAS_ROLES}>
             <BookDetail />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/books/edit/:id" element={
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <EditBook />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/reports" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <Reports />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/analytics-buku" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <AnalyticsBuku />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/laporan-peminjaman" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <LaporanPeminjaman />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/laporan-keuangan" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <LaporanKeuangan />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/laporan-pengguna" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <LaporanPengguna />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <DashboardPetugas />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/pinjam-offline" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <PinjamOffline />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/perpanjangan" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <ExtensionRequests />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/katalog" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <BookCatalog />
           </ProtectedRoute>
         } />
       </Routes>

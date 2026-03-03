@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- Insert default admin & petugas
--- Password: admin123
 INSERT INTO users (email, password, nama, no_telepon, role, koin) VALUES
 ('admin@eibook.com', '$2b$10$ww0LiAD6q8sYjFcX6qZbKubknoHgP8BRC4RTvvib1mGPHdaU78W06', 'Super Admin', '081234567890', 'admin', 0),
 ('petugas@eibook.com', '$2b$10$ww0LiAD6q8sYjFcX6qZbKubknoHgP8BRC4RTvvib1mGPHdaU78W06', 'Petugas Perpustakaan', '081234567891', 'petugas', 0);

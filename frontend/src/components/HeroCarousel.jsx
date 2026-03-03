@@ -1,6 +1,7 @@
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faArrowRight } from '@fortawesome/free-solid-svg-icons';
 import { useRef } from 'react';
 import 'swiper/css';
 import 'swiper/css/pagination';
@@ -41,14 +42,14 @@ export default function HeroCarousel() {
         onClick={() => swiperRef.current?.slidePrev()}
         style={{ position: 'absolute', left: '20px', top: '50%', transform: 'translateY(-50%)', zIndex: 10 }}
       >
-        <ArrowLeft size={32} />
+        <FontAwesomeIcon icon={faArrowLeft} style={{ fontSize: 32 }} />
       </button>
       <button 
         className="swiper-button-next" 
         onClick={() => swiperRef.current?.slideNext()}
         style={{ position: 'absolute', right: '20px', top: '50%', transform: 'translateY(-50%)', zIndex: 10 }}
       >
-        <ArrowRight size={32} />
+        <FontAwesomeIcon icon={faArrowRight} style={{ fontSize: 32 }} />
       </button>
     </section>
   );

@@ -1,29 +1,32 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { booksAPI } from "../services/api";
+import { getGenreStyle } from "../utils/colorUtils";
 
 export default function BookDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const isPetugas = user.role === "petugas";
 
   useEffect(() => {
+    const fetchBook = async () => {
+      try {
+        const response = await fetch(`http://localhost:5000/api/books/${id}`);
+        const data = await response.json();
+        setBook(data.book);
+      } catch (error) {
+        console.error('Error:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
     fetchBook();
   }, [id]);
-
-  const fetchBook = async () => {
-    try {
-      const response = await fetch(`http://localhost:5000/api/books/${id}`);
-      const data = await response.json();
-      setBook(data.book);
-    } catch (error) {
-      console.error('Error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   if (loading) return <DashboardLayout title="Loading..."><div style={{ padding: "40px", textAlign: "center" }}>Memuat...</div></DashboardLayout>;
   if (!book) return <DashboardLayout title="Not Found"><div style={{ padding: "40px", textAlign: "center" }}>Buku tidak ditemukan</div></DashboardLayout>;
@@ -31,15 +34,17 @@ export default function BookDetail() {
   return (
     <DashboardLayout title="Detail Buku">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
-        <button onClick={() => navigate("/dashboard/books")} style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280" }}>
+        <button onClick={() => navigate(isPetugas ? "/dashboard/petugas/katalog" : "/dashboard/books")} style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280" }}>
           <i className="fas fa-arrow-left" style={{ fontSize: "14px" }}></i>
         </button>
-        <div style={{ display: "flex", gap: "8px" }}>
-          <button onClick={() => navigate(`/dashboard/books/edit/${id}`)} style={{ display: "flex", alignItems: "center", gap: "7px", background: "#2563eb", color: "white", border: "none", padding: "9px 16px", borderRadius: "8px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}>
-            <i className="fas fa-edit" style={{ fontSize: "13px" }}></i>
-            Edit Buku
-          </button>
-        </div>
+        {!isPetugas && (
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button onClick={() => navigate(`/dashboard/books/edit/${id}`)} style={{ display: "flex", alignItems: "center", gap: "7px", background: "#2563eb", color: "white", border: "none", padding: "9px 16px", borderRadius: "8px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}>
+              <i className="fas fa-edit" style={{ fontSize: "13px" }}></i>
+              Edit Buku
+            </button>
+          </div>
+        )}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: "20px" }}>
@@ -63,14 +68,32 @@ export default function BookDetail() {
 
             <div style={{ padding: "12px", background: "#f9fafb", borderRadius: "8px" }}>
               <div style={{ fontSize: "11px", color: "#8b92a5", marginBottom: "8px" }}>INFORMASI</div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
-                <span style={{ color: "#6b7280" }}>Stok</span>
-                <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.stok}</span>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
-                <span style={{ color: "#6b7280" }}>Dipinjam</span>
-                <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.total_dipinjam}</span>
-              </div>
+              {book.rating > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
+                  <span style={{ color: "#6b7280" }}>Rating</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                    <span style={{ color: "#f59e0b", fontSize: "13px" }}>⭐</span>
+                    <span style={{ fontWeight: 600, color: "#1a1d23" }}>{parseFloat(book.rating).toFixed(1)}</span>
+                    <span style={{ fontSize: "10px", color: "#9ca3af" }}>({book.total_rating})</span>
+                  </div>
+                </div>
+              )}
+              {!isPetugas && (
+                <>
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
+                    <span style={{ color: "#6b7280" }}>Stok</span>
+                    <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.stok}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
+                    <span style={{ color: "#6b7280" }}>Dipinjam</span>
+                    <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.total_dipinjam || 0}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
+                    <span style={{ color: "#6b7280" }}>Dibaca</span>
+                    <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.total_dibaca || 0}</span>
+                  </div>
+                </>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
                 <span style={{ color: "#6b7280" }}>Halaman</span>
                 <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.jumlah_halaman || '-'}</span>
@@ -95,18 +118,7 @@ export default function BookDetail() {
               <div style={{ display: "flex", gap: "6px", marginBottom: "16px", flexWrap: "wrap" }}>
                 {book.genre.split(',').map((g, i) => {
                   const genre = g.trim();
-                  const colors = {
-                    'Romance': { bg: '#fce7f3', color: '#ec4899' },
-                    'Fantasy': { bg: '#ede9fe', color: '#8b5cf6' },
-                    'Mystery': { bg: '#dbeafe', color: '#3b82f6' },
-                    'Thriller': { bg: '#fee2e2', color: '#ef4444' },
-                    'Horror': { bg: '#fef3c7', color: '#f59e0b' },
-                    'Sci-Fi': { bg: '#d1fae5', color: '#10b981' },
-                    'Fiksi': { bg: '#e0e7ff', color: '#6366f1' },
-                    'Non-Fiksi': { bg: '#f3f4f6', color: '#6b7280' },
-                    'Remaja': { bg: '#fef3c7', color: '#d97706' }
-                  };
-                  const style = colors[genre] || { bg: '#f3f4f6', color: '#6b7280' };
+                  const style = getGenreStyle(genre);
                   return <span key={i} style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 500, background: style.bg, color: style.color }}>{genre}</span>;
                 })}
               </div>

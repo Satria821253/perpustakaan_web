@@ -1,11 +1,96 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
-import api from "../api/axios";
 import "../styles/dashboard.css";
 
+const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d4","#ef4444","#16a34a"];
+const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
+
+function Avatar({ name, size = 32 }) {
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: "50%",
+      background: avatarColor(name),
+      display:"flex", alignItems:"center", justifyContent:"center",
+      color:"white", fontWeight:700, fontSize: size * 0.38,
+      flexShrink: 0
+    }}>
+      {initials(name)}
+    </div>
+  );
+}
+
 export default function ExtensionRequests() {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState([
+    {
+      id: 1,
+      borrowing_id: "M-0021",
+      user_name: "Ahmad Rizki",
+      nomor_anggota: "ANG-2024-0021",
+      book_title: "Dilan 1990",
+      book_cover: "/covers/dilan.jpg",
+      tanggal_pinjam: "2024-02-10",
+      tanggal_kembali: "2024-02-24",
+      extension_count: 0,
+      max_extensions: 3,
+      has_fine: false,
+      fine_amount: 0,
+      reason: "Masih ingin membaca lebih lama",
+      status: "pending",
+      created_at: "2024-02-24T09:15:00"
+    },
+    {
+      id: 2,
+      borrowing_id: "M-0058",
+      user_name: "Dewi Lestari",
+      nomor_anggota: "ANG-2024-0058",
+      book_title: "Atomic Habits",
+      book_cover: "/covers/atomic.jpg",
+      tanggal_pinjam: "2024-02-12",
+      tanggal_kembali: "2024-02-25",
+      extension_count: 1,
+      max_extensions: 3,
+      has_fine: false,
+      fine_amount: 0,
+      reason: "Belum selesai membaca",
+      status: "pending",
+      created_at: "2024-02-24T08:30:00"
+    },
+    {
+      id: 3,
+      borrowing_id: "M-0042",
+      user_name: "Budi Santoso",
+      nomor_anggota: "ANG-2024-0042",
+      book_title: "Harry Potter",
+      book_cover: "/covers/hp.jpg",
+      tanggal_pinjam: "2024-02-08",
+      tanggal_kembali: "2024-02-22",
+      extension_count: 2,
+      max_extensions: 3,
+      has_fine: true,
+      fine_amount: 10000,
+      reason: "Buku tebal, perlu waktu lebih",
+      status: "pending",
+      created_at: "2024-02-24T07:45:00"
+    },
+    {
+      id: 4,
+      borrowing_id: "M-0033",
+      user_name: "Siti Nurhaliza",
+      nomor_anggota: "ANG-2024-0033",
+      book_title: "Laskar Pelangi",
+      book_cover: "/covers/laskar.jpg",
+      tanggal_pinjam: "2024-02-05",
+      tanggal_kembali: "2024-02-19",
+      extension_count: 3,
+      max_extensions: 3,
+      has_fine: false,
+      fine_amount: 0,
+      reason: "Ingin membaca ulang",
+      status: "pending",
+      created_at: "2024-02-24T06:20:00"
+    }
+  ]);
   const [filter, setFilter] = useState("pending");
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -13,110 +98,22 @@ export default function ExtensionRequests() {
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
-  useEffect(() => {
-    // fetchRequests();
-    // Dummy data
-    setRequests([
-      {
-        id: 1,
-        borrowing_id: 1,
-        user_name: "Rina Kartika",
-        nomor_anggota: "ANG-2024-0001",
-        book_title: "Laskar Pelangi",
-        tanggal_pinjam: "2024-02-17",
-        tanggal_kembali: "2024-02-26",
-        reason: "Masih ingin membaca buku ini lebih lama",
-        status: "pending",
-        created_at: "2024-02-24T10:30:00"
-      },
-      {
-        id: 2,
-        borrowing_id: 4,
-        user_name: "Budi Santoso",
-        nomor_anggota: "ANG-2024-0004",
-        book_title: "Filosofi Teras",
-        tanggal_pinjam: "2024-02-18",
-        tanggal_kembali: "2024-03-01",
-        reason: "Belum selesai membaca",
-        status: "pending",
-        created_at: "2024-02-24T14:15:00"
-      },
-      {
-        id: 3,
-        borrowing_id: 7,
-        user_name: "Lina Marlina",
-        nomor_anggota: "ANG-2024-0007",
-        book_title: "The Psychology of Money",
-        tanggal_pinjam: "2024-02-19",
-        tanggal_kembali: "2024-02-27",
-        reason: "Ingin memahami lebih dalam",
-        status: "pending",
-        created_at: "2024-02-24T16:45:00"
-      },
-      {
-        id: 4,
-        borrowing_id: 2,
-        user_name: "Ahmad Fauzi",
-        nomor_anggota: "ANG-2024-0002",
-        book_title: "Bumi Manusia",
-        tanggal_pinjam: "2024-02-10",
-        tanggal_kembali: "2024-02-20",
-        reason: "Ingin membaca ulang",
-        status: "approved",
-        approved_by_name: "Budi Wibowo",
-        approved_by_role: "petugas",
-        approved_at: "2024-02-23T09:15:00",
-        created_at: "2024-02-22T14:30:00"
-      },
-      {
-        id: 5,
-        borrowing_id: 5,
-        user_name: "Dewi Rahayu",
-        nomor_anggota: "ANG-2024-0005",
-        book_title: "Atomic Habits",
-        tanggal_pinjam: "2024-02-12",
-        tanggal_kembali: "2024-02-22",
-        reason: "Masih perlu waktu",
-        status: "approved",
-        approved_by_name: "Super Admin",
-        approved_by_role: "admin",
-        approved_at: "2024-02-21T11:20:00",
-        created_at: "2024-02-20T16:00:00"
-      },
-      {
-        id: 6,
-        borrowing_id: 8,
-        user_name: "Hendra Gunawan",
-        nomor_anggota: "ANG-2024-0008",
-        book_title: "Cantik Itu Luka",
-        tanggal_pinjam: "2024-02-08",
-        tanggal_kembali: "2024-02-18",
-        reason: "Buku terlalu tebal",
-        status: "rejected",
-        approved_by_name: "Budi Wibowo",
-        approved_by_role: "petugas",
-        approved_at: "2024-02-19T10:00:00",
-        rejection_reason: "Sudah terlambat, harap kembalikan dulu",
-        created_at: "2024-02-18T15:30:00"
-      }
-    ]);
-    setLoading(false);
-  }, []);
-
   const handleApprove = async (request) => {
+    if (request.extension_count >= request.max_extensions) {
+      alert("Perpanjangan sudah mencapai batas maksimal (3x)");
+      return;
+    }
+    if (request.has_fine) {
+      if (!confirm(`Anggota memiliki denda Rp ${request.fine_amount.toLocaleString()}. Tetap setujui?`)) return;
+    }
     if (!confirm(`Setujui perpanjangan untuk ${request.user_name}?`)) return;
     
-    try {
-      // await api.post(`/borrowings/extension-requests/${request.id}/approve`);
-      setRequests(requests.map(r => 
-        r.id === request.id 
-          ? { ...r, status: "approved", approved_by_name: user.nama, approved_at: new Date().toISOString() }
-          : r
-      ));
-      alert("Request perpanjangan disetujui!");
-    } catch (error) {
-      alert(error.response?.data?.message || "Gagal menyetujui request");
-    }
+    setRequests(requests.map(r => 
+      r.id === request.id 
+        ? { ...r, status: "approved", approved_by_name: user.nama, approved_at: new Date().toISOString() }
+        : r
+    ));
+    alert("Request perpanjangan disetujui!");
   };
 
   const handleReject = (request) => {
@@ -125,165 +122,220 @@ export default function ExtensionRequests() {
   };
 
   const confirmReject = async () => {
-    try {
-      // await api.post(`/borrowings/extension-requests/${selectedRequest.id}/reject`, { reason: rejectReason });
-      setRequests(requests.map(r => 
-        r.id === selectedRequest.id 
-          ? { ...r, status: "rejected", approved_by_name: user.nama, approved_at: new Date().toISOString(), rejection_reason: rejectReason }
-          : r
-      ));
-      alert("Request perpanjangan ditolak");
-      setShowRejectModal(false);
-      setRejectReason("");
-    } catch (error) {
-      alert(error.response?.data?.message || "Gagal menolak request");
+    if (!rejectReason.trim()) {
+      alert("Alasan penolakan harus diisi");
+      return;
     }
+    setRequests(requests.map(r => 
+      r.id === selectedRequest.id 
+        ? { ...r, status: "rejected", approved_by_name: user.nama, approved_at: new Date().toISOString(), rejection_reason: rejectReason }
+        : r
+    ));
+    alert("Request perpanjangan ditolak");
+    setShowRejectModal(false);
+    setRejectReason("");
   };
 
   const filteredRequests = requests.filter(r => r.status === filter);
 
-  // Statistik
   const stats = {
-    total: requests.length,
     pending: requests.filter(r => r.status === "pending").length,
     approved: requests.filter(r => r.status === "approved").length,
     rejected: requests.filter(r => r.status === "rejected").length,
-    approvedByAdmin: requests.filter(r => r.status === "approved" && r.approved_by_role === "admin").length,
-    approvedByPetugas: requests.filter(r => r.status === "approved" && r.approved_by_role === "petugas").length,
-    rejectedByAdmin: requests.filter(r => r.status === "rejected" && r.approved_by_role === "admin").length,
-    rejectedByPetugas: requests.filter(r => r.status === "rejected" && r.approved_by_role === "petugas").length,
   };
 
-  const getStatusStyle = (status) => {
-    switch(status) {
-      case "pending": return { bg: "#fffbeb", color: "#d97706" };
-      case "approved": return { bg: "#f0fdf4", color: "#16a34a" };
-      case "rejected": return { bg: "#fff1f2", color: "#ef4444" };
-      default: return { bg: "#f5f6fa", color: "#6b7280" };
-    }
-  };
+  const formatDate = (date) => new Date(date).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+  const formatTime = (date) => new Date(date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  const isToday = (date) => new Date(date).toDateString() === new Date().toDateString();
 
   return (
     <DashboardLayout title="Request Perpanjangan">
-          {/* Header */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "22px" }}>
-            <div>
-              <h2 style={{ fontWeight: 600, fontSize: "20px", color: "#1a1d23", margin: 0 }}>Request Perpanjangan</h2>
-              <p style={{ color: "#8b92a5", fontSize: "13px", marginTop: "3px", margin: 0 }}>Kelola permintaan perpanjangan dari anggota</p>
-            </div>
-          </div>
+      <div style={{ marginBottom: "20px" }}>
+        <h2 style={{ fontWeight: 600, fontSize: "20px", color: "#1a1d23", margin: 0 }}>Request Perpanjangan</h2>
+        <p style={{ color: "#8b92a5", fontSize: "13px", marginTop: "3px", margin: 0 }}>Kelola permintaan perpanjangan dari anggota</p>
+      </div>
 
-          {/* Statistik Monitoring */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
-            <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px" }}>
-              <div style={{ fontSize: "11.5px", color: "#8b92a5", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Total Request</div>
-              <div style={{ fontWeight: 700, fontSize: "24px", color: "#1a1d23", letterSpacing: "-0.5px" }}>{stats.total}</div>
-            </div>
-            <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "16px" }}>
-              <div style={{ fontSize: "11.5px", color: "#92400e", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Menunggu</div>
-              <div style={{ fontWeight: 700, fontSize: "24px", color: "#d97706", letterSpacing: "-0.5px" }}>{stats.pending}</div>
-            </div>
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "16px" }}>
-              <div style={{ fontSize: "11.5px", color: "#15803d", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Disetujui</div>
-              <div style={{ fontWeight: 700, fontSize: "24px", color: "#16a34a", letterSpacing: "-0.5px" }}>{stats.approved}</div>
-              <div style={{ fontSize: "10.5px", color: "#15803d", marginTop: "4px" }}>Admin: {stats.approvedByAdmin} | Petugas: {stats.approvedByPetugas}</div>
-            </div>
-            <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: "10px", padding: "16px" }}>
-              <div style={{ fontSize: "11.5px", color: "#dc2626", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Ditolak</div>
-              <div style={{ fontWeight: 700, fontSize: "24px", color: "#ef4444", letterSpacing: "-0.5px" }}>{stats.rejected}</div>
-              <div style={{ fontSize: "10.5px", color: "#dc2626", marginTop: "4px" }}>Admin: {stats.rejectedByAdmin} | Petugas: {stats.rejectedByPetugas}</div>
-            </div>
-          </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px", marginBottom: "20px" }}>
+        <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "11.5px", color: "#92400e", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Menunggu</div>
+          <div style={{ fontWeight: 700, fontSize: "24px", color: "#d97706", letterSpacing: "-0.5px" }}>{stats.pending}</div>
+        </div>
+        <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "11.5px", color: "#15803d", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Disetujui</div>
+          <div style={{ fontWeight: 700, fontSize: "24px", color: "#16a34a", letterSpacing: "-0.5px" }}>{stats.approved}</div>
+        </div>
+        <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "11.5px", color: "#dc2626", marginBottom: "6px", textTransform: "uppercase", letterSpacing: "0.4px", fontWeight: 500 }}>Ditolak</div>
+          <div style={{ fontWeight: 700, fontSize: "24px", color: "#ef4444", letterSpacing: "-0.5px" }}>{stats.rejected}</div>
+        </div>
+      </div>
 
-          {/* Filter */}
-          <div style={{ display: "flex", gap: "8px", marginBottom: "20px" }}>
-            <button onClick={() => setFilter("pending")} style={{ padding: "8px 16px", background: filter === "pending" ? "#d97706" : "#fff", color: filter === "pending" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
-              Menunggu ({requests.filter(r => r.status === "pending").length})
-            </button>
-            <button onClick={() => setFilter("approved")} style={{ padding: "8px 16px", background: filter === "approved" ? "#16a34a" : "#fff", color: filter === "approved" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
-              Disetujui ({requests.filter(r => r.status === "approved").length})
-            </button>
-            <button onClick={() => setFilter("rejected")} style={{ padding: "8px 16px", background: filter === "rejected" ? "#ef4444" : "#fff", color: filter === "rejected" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
-              Ditolak ({requests.filter(r => r.status === "rejected").length})
-            </button>
-          </div>
+      <div style={{ display: "flex", gap: "8px", marginBottom: "20px" }}>
+        <button onClick={() => setFilter("pending")} style={{ padding: "8px 16px", background: filter === "pending" ? "#d97706" : "#fff", color: filter === "pending" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
+          Menunggu ({stats.pending})
+        </button>
+        <button onClick={() => setFilter("approved")} style={{ padding: "8px 16px", background: filter === "approved" ? "#16a34a" : "#fff", color: filter === "approved" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
+          Disetujui ({stats.approved})
+        </button>
+        <button onClick={() => setFilter("rejected")} style={{ padding: "8px 16px", background: filter === "rejected" ? "#ef4444" : "#fff", color: filter === "rejected" ? "#fff" : "#6b7280", border: "1px solid #e8eaed", borderRadius: "7px", fontSize: "13px", fontWeight: 500, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
+          Ditolak ({stats.rejected})
+        </button>
+      </div>
 
-          {/* Cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(350px, 1fr))", gap: "14px" }}>
-            {loading ? (
-              <div style={{ textAlign: "center", padding: "40px", color: "#8b92a5", gridColumn: "1 / -1" }}>Memuat data...</div>
-            ) : filteredRequests.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "40px", color: "#8b92a5", gridColumn: "1 / -1" }}>Tidak ada request {filter}</div>
+      <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", overflow: "hidden" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ background: "#f9fafb", borderBottom: "1px solid #e8eaed" }}>
+              <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Anggota</th>
+              <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Judul Buku</th>
+              <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Tgl Pinjam</th>
+              <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Jatuh Tempo</th>
+              <th style={{ padding: "12px 16px", textAlign: "center", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Perpanjangan</th>
+              <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Request</th>
+              <th style={{ padding: "12px 16px", textAlign: "center", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Status</th>
+              <th style={{ padding: "12px 16px", textAlign: "center", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredRequests.length === 0 ? (
+              <tr>
+                <td colSpan="8" style={{ padding: "40px", textAlign: "center", color: "#8b92a5", fontSize: "13px" }}>
+                  Tidak ada request {filter}
+                </td>
+              </tr>
             ) : (
-              filteredRequests.map(request => {
-                const statusStyle = getStatusStyle(request.status);
+              filteredRequests.map((req, idx) => {
+                const isMaxExtension = req.extension_count >= req.max_extensions;
+                const newDueDate = new Date(req.tanggal_kembali);
+                newDueDate.setDate(newDueDate.getDate() + 7);
+                
                 return (
-                  <div key={request.id} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "18px" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
-                      <span style={{ display: "inline-flex", alignItems: "center", padding: "3px 10px", borderRadius: "5px", fontSize: "11px", fontWeight: 500, background: statusStyle.bg, color: statusStyle.color }}>
-                        {request.status === "pending" ? "Menunggu" : request.status === "approved" ? "Disetujui" : "Ditolak"}
+                  <tr key={req.id} style={{ borderBottom: idx < filteredRequests.length - 1 ? "1px solid #f3f4f6" : "none" }}>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <Avatar name={req.user_name} size={36} />
+                        <div>
+                          <div style={{ fontSize: "13px", fontWeight: 600, color: "#1a1d23" }}>{req.user_name}</div>
+                          <div style={{ fontSize: "11.5px", color: "#8b92a5" }}>{req.borrowing_id}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ fontSize: "13px", fontWeight: 500, color: "#1a1d23", marginBottom: 2 }}>{req.book_title}</div>
+                      {req.reason && <div style={{ fontSize: "11px", color: "#8b92a5", fontStyle: "italic" }}>"{req.reason}"</div>}
+                    </td>
+                    <td style={{ padding: "14px 16px", fontSize: "12.5px", color: "#6b7280" }}>{formatDate(req.tanggal_pinjam)}</td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ fontSize: "12.5px", fontWeight: 500, color: "#1a1d23" }}>{formatDate(req.tanggal_kembali)}</div>
+                      {req.status === "pending" && (
+                        <div style={{ fontSize: "10.5px", color: "#16a34a", marginTop: 2 }}>→ {formatDate(newDueDate)}</div>
+                      )}
+                    </td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                      <span style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        padding: "4px 10px",
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        background: isMaxExtension ? "#fff1f2" : "#f0fdf4",
+                        color: isMaxExtension ? "#ef4444" : "#16a34a"
+                      }}>
+                        {req.extension_count}/{req.max_extensions}
                       </span>
-                      <span style={{ fontSize: "11px", color: "#8b92a5" }}>{new Date(request.created_at).toLocaleString("id-ID")}</span>
-                    </div>
-                    
-                    <div style={{ marginBottom: "12px" }}>
-                      <p style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23", margin: "0 0 4px 0" }}>{request.user_name}</p>
-                      <p style={{ fontSize: "12px", color: "#8b92a5", margin: 0 }}>{request.nomor_anggota}</p>
-                    </div>
-
-                    <div style={{ padding: "12px", background: "#f9fafb", borderRadius: "8px", marginBottom: "12px" }}>
-                      <p style={{ fontSize: "13px", fontWeight: 500, color: "#1a1d23", margin: "0 0 6px 0" }}>{request.book_title}</p>
-                      <p style={{ fontSize: "12px", color: "#6b7280", margin: "0 0 4px 0" }}>
-                        <strong>Dipinjam:</strong> {new Date(request.tanggal_pinjam).toLocaleDateString("id-ID")}
-                      </p>
-                      <p style={{ fontSize: "12px", color: "#6b7280", margin: 0 }}>
-                        <strong>Kembali:</strong> {new Date(request.tanggal_kembali).toLocaleDateString("id-ID")}
-                      </p>
-                    </div>
-
-                    <div style={{ padding: "10px 12px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "8px", marginBottom: "12px" }}>
-                      <p style={{ fontSize: "11px", color: "#92400e", fontWeight: 600, margin: "0 0 4px 0" }}>Alasan:</p>
-                      <p style={{ fontSize: "12px", color: "#78350f", margin: 0 }}>{request.reason}</p>
-                    </div>
-
-                    {request.status === "pending" && (
-                      <div style={{ display: "flex", gap: "8px" }}>
-                        <button onClick={() => handleApprove(request)} style={{ flex: 1, padding: "8px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#16a34a", borderRadius: "7px", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
-                          ✓ Setujui
-                        </button>
-                        <button onClick={() => handleReject(request)} style={{ flex: 1, padding: "8px", background: "#fff1f2", border: "1px solid #fecdd3", color: "#ef4444", borderRadius: "7px", fontSize: "12px", fontWeight: 600, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}>
-                          ✕ Tolak
-                        </button>
+                    </td>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ fontSize: "12.5px", color: "#1a1d23" }}>
+                        {isToday(req.created_at) ? "Hari ini" : formatDate(req.created_at)}
                       </div>
-                    )}
-
-                    {request.status === "approved" && (
-                      <div style={{ fontSize: "12px", color: "#16a34a" }}>
-                        <p style={{ margin: "0 0 2px 0", fontWeight: 600 }}>✓ Disetujui oleh {request.approved_by_name}</p>
-                        <span style={{ fontSize: "10.5px", background: request.approved_by_role === "admin" ? "#eff6ff" : "#f0fdf4", color: request.approved_by_role === "admin" ? "#2563eb" : "#16a34a", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.3px" }}>
-                          {request.approved_by_role === "admin" ? "Admin" : "Petugas"}
-                        </span>
-                      </div>
-                    )}
-
-                    {request.status === "rejected" && (
-                      <div style={{ fontSize: "12px", color: "#ef4444" }}>
-                        <p style={{ margin: "0 0 4px 0", fontWeight: 600 }}>✕ Ditolak oleh {request.approved_by_name}</p>
-                        <span style={{ fontSize: "10.5px", background: request.approved_by_role === "admin" ? "#eff6ff" : "#fffbeb", color: request.approved_by_role === "admin" ? "#2563eb" : "#d97706", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.3px", marginBottom: "4px", display: "inline-block" }}>
-                          {request.approved_by_role === "admin" ? "Admin" : "Petugas"}
-                        </span>
-                        {request.rejection_reason && (
-                          <p style={{ margin: "4px 0 0 0", fontSize: "11px" }}>Alasan: {request.rejection_reason}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                      <div style={{ fontSize: "11px", color: "#8b92a5" }}>{formatTime(req.created_at)}</div>
+                    </td>
+                    <td style={{ padding: "14px 16px", textAlign: "center" }}>
+                      {req.has_fine && (
+                        <div style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          padding: "3px 8px",
+                          borderRadius: 5,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          background: "#fff1f2",
+                          color: "#ef4444",
+                          marginBottom: 4
+                        }}>
+                          ⚠️ Denda Rp {req.fine_amount.toLocaleString()}
+                        </div>
+                      )}
+                      {isMaxExtension && (
+                        <div style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          padding: "3px 8px",
+                          borderRadius: 5,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          background: "#fff1f2",
+                          color: "#ef4444"
+                        }}>
+                          ❌ Batas Max
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ padding: "14px 16px" }}>
+                      {req.status === "pending" && (
+                        <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
+                          <button 
+                            onClick={() => handleApprove(req)}
+                            disabled={isMaxExtension}
+                            style={{
+                              padding: "6px 12px",
+                              background: isMaxExtension ? "#f3f4f6" : "#f0fdf4",
+                              border: isMaxExtension ? "1px solid #e8eaed" : "1px solid #bbf7d0",
+                              color: isMaxExtension ? "#9ca3af" : "#16a34a",
+                              borderRadius: 6,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: isMaxExtension ? "not-allowed" : "pointer",
+                              fontFamily: "'Inter', sans-serif"
+                            }}
+                          >
+                            Setuju
+                          </button>
+                          <button 
+                            onClick={() => handleReject(req)}
+                            style={{
+                              padding: "6px 12px",
+                              background: "#fff1f2",
+                              border: "1px solid #fecdd3",
+                              color: "#ef4444",
+                              borderRadius: 6,
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              fontFamily: "'Inter', sans-serif"
+                            }}
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      )}
+                      {req.status === "approved" && (
+                        <div style={{ textAlign: "center", fontSize: 12, color: "#16a34a", fontWeight: 500 }}>Disetujui</div>
+                      )}
+                      {req.status === "rejected" && (
+                        <div style={{ textAlign: "center", fontSize: 12, color: "#ef4444", fontWeight: 500 }}>Ditolak</div>
+                      )}
+                    </td>
+                  </tr>
                 );
               })
             )}
-          </div>
+          </tbody>
+        </table>
+      </div>
 
-      {/* Modal Reject */}
       {showRejectModal && selectedRequest && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
           <div style={{ background: "#fff", borderRadius: "10px", padding: "24px", width: "90%", maxWidth: "500px" }}>
@@ -293,7 +345,7 @@ export default function ExtensionRequests() {
               <p style={{ margin: 0, fontSize: "13px", color: "#6b7280" }}><strong>Buku:</strong> {selectedRequest.book_title}</p>
             </div>
             <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "6px", fontSize: "13px", fontWeight: 500, color: "#1a1d23" }}>Alasan Penolakan</label>
+              <label style={{ display: "block", marginBottom: "6px", fontSize: "13px", fontWeight: 500, color: "#1a1d23" }}>Alasan Penolakan *</label>
               <textarea 
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}

@@ -4,7 +4,6 @@
 
 ```
 src/
-├── api/              # Konfigurasi API & Axios
 ├── assets/           # Gambar, logo, dan file statis
 ├── components/       # Komponen React yang reusable
 ├── constants/        # Data konstanta & dummy data
@@ -12,14 +11,16 @@ src/
 ├── layouts/          # Layout wrapper components
 ├── pages/            # Halaman utama aplikasi
 ├── routes/           # Route guards & proteksi
+├── services/         # API services & endpoints
 ├── styles/           # File CSS global
 └── utils/            # Helper functions & utilities
 ```
 
 ## 📂 Penjelasan Folder
 
-### `/api`
-Berisi konfigurasi axios dan API endpoints.
+### `/services`
+Berisi API services dan endpoints:
+- `api.js` - Konfigurasi API dan fungsi untuk fetch data
 
 ### `/assets`
 Menyimpan file statis seperti logo, banner, dan gambar.
@@ -66,6 +67,11 @@ Helper functions:
 - `formatters.js` - Fungsi format currency, date, dll
 
 ## 🚀 Cara Penggunaan
+
+### Import API Services
+```javascript
+import { booksAPI } from "../services/api";
+```
 
 ### Import Constants
 ```javascript

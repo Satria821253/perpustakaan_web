@@ -1,38 +1,13 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const multer = require("multer");
-const path = require("path");
 const db = require("../config/database");
 const { authMiddleware, JWT_SECRET } = require("../middleware/auth");
+const { profileUpload } = require("../middleware/upload");
 
 const router = express.Router();
 
-// Multer config for photo upload
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/profiles/");
-  },
-  filename: (req, file, cb) => {
-    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
-    cb(null, uniqueName);
-  }
-});
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    if (extname && mimetype) {
-      cb(null, true);
-    } else {
-      cb(new Error("Hanya file JPG, JPEG, dan PNG yang diperbolehkan"));
-    }
-  }
-});
 
 /**
  * @swagger
@@ -161,6 +136,16 @@ router.post("/register", async (req, res) => {
       "INSERT INTO users (email, password, nama, no_telepon, nomor_anggota, role, koin) VALUES (?, ?, ?, ?, ?, 'anggota', 100)",
       [email, hashedPassword, nama, no_telepon, nomorAnggota]
     );
+
+    // Log audit
+    try {
+      await db.query(
+        "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'create', 'users', ?, ?)",
+        [result.insertId, result.insertId, nama]
+      );
+    } catch (logError) {
+      console.log('Audit log error:', logError);
+    }
 
     res.status(201).json({ 
       message: "Registrasi berhasil! Bonus 100 koin 🎉",
@@ -479,7 +464,7 @@ router.get("/me", authMiddleware, async (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post("/upload-photo", authMiddleware, upload.single("photo"), async (req, res) => {
+router.post("/upload-photo", authMiddleware, profileUpload.single("photo"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: "File foto wajib diupload" });

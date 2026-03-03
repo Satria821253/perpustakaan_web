@@ -12,10 +12,10 @@ export const staffData = [
 ];
 
 export const activityLogs = [
-  { type: "borrowing", actor: "Budi Wibowo", role: "Petugas", action: "Memproses peminjaman buku", target: "Rina Kartika", book: "Laskar Pelangi", time: "5m", color: "#2563eb" },
-  { type: "return", actor: "Sari Rahayu", role: "Petugas", action: "Memproses pengembalian buku", target: "Ahmad Fauzi", book: "Bumi Manusia", time: "12m", color: "#10b981" },
+  { type: "borrowing", actor: "Budi Wibowo", role: "Petugas", action: "Memproses peminjaman buku", target: "Rina Kartika", book: "Laskar Pelangi", time: "5m", color: "#16a34a" },
+  { type: "return", actor: "Sari Rahayu", role: "Petugas", action: "Memproses pengembalian buku", target: "Ahmad Fauzi", book: "Bumi Manusia", time: "12m", color: "#16a34a" },
   { type: "payment", actor: "Rina Kartika", role: "Anggota", action: "Membayar denda via DANA", amount: "Rp 35.000", time: "25m", color: "#f59e0b" },
-  { type: "book", actor: "Super Admin", role: "Admin", action: "Menambahkan buku baru", book: "Atomic Habits", qty: "5 eks", time: "1j", color: "#8b5cf6" },
+  { type: "book", actor: "Super Admin", role: "Admin", action: "Menambahkan buku baru", book: "Atomic Habits", qty: "5 eks", time: "1j", color: "#2563eb" },
   { type: "late", actor: "Sistem", role: "Auto", action: "Mendeteksi keterlambatan", count: "3 peminjaman", time: "2j", color: "#ef4444" }
 ];
 
