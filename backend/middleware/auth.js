@@ -1,6 +1,7 @@
+require('dotenv').config();
 const jwt = require("jsonwebtoken");
 
-const JWT_SECRET = "ei-book-secret-key-2024";
+const JWT_SECRET = process.env.JWT_SECRET || "ei-book-secret-key-2024-fallback";
 
 const authMiddleware = (req, res, next) => {
   const token = req.headers.authorization?.split(" ")[1];

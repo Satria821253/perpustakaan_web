@@ -299,6 +299,103 @@ export const borrowingsAPI = {
       throw new Error(error.error || 'Failed to borrow book');
     }
     return response.json();
+  },
+
+  getAll: async (params = {}) => {
+    const queryParams = new URLSearchParams();
+    if (params.status) queryParams.append('status', params.status);
+    if (params.kanal) queryParams.append('kanal', params.kanal);
+    if (params.user_id) queryParams.append('user_id', params.user_id);
+    if (params.page) queryParams.append('page', params.page);
+    if (params.limit) queryParams.append('limit', params.limit);
+
+    const response = await fetch(`${API_URL}/borrowings/borrowings?${queryParams}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch borrowings');
+    return response.json();
+  },
+
+  delete: async (id) => {
+    const response = await fetch(`${API_URL}/borrowings/borrowings/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to delete borrowing');
+    }
+    return response.json();
+  },
+
+  // Borrow Requests (Online)
+  getBorrowRequests: async (status = 'pending') => {
+    const response = await fetch(`${API_URL}/borrowings/borrow-requests?status=${status}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch borrow requests');
+    return response.json();
+  },
+
+  approveBorrow: async (request_id) => {
+    const response = await fetch(`${API_URL}/borrowings/approve-borrow`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ request_id })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to approve borrow');
+    }
+    return response.json();
+  },
+
+  rejectBorrow: async (request_id) => {
+    const response = await fetch(`${API_URL}/borrowings/reject-borrow`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ request_id })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to reject borrow');
+    }
+    return response.json();
+  },
+
+  // Return Requests (Online)
+  getReturnRequests: async (status = 'pending') => {
+    const response = await fetch(`${API_URL}/borrowings/return-requests?status=${status}`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch return requests');
+    return response.json();
+  },
+
+  approveReturn: async (request_id, kondisi_buku) => {
+    const response = await fetch(`${API_URL}/borrowings/approve-return`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ request_id, kondisi_buku })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to approve return');
+    }
+    return response.json();
+  },
+
+  rejectReturn: async (request_id) => {
+    const response = await fetch(`${API_URL}/borrowings/reject-return`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ request_id })
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to reject return');
+    }
+    return response.json();
   }
 };
 

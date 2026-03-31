@@ -154,3 +154,192 @@ body {
   color: var(--navy);
 }
 
+/* Dashboard Sidebar */
+.sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 260px;
+  height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid #e8eaed;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 1000;
+  transition: transform 0.3s ease;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+.sidebar::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+.sidebar::-webkit-scrollbar-thumb:hover { background: #555; }
+
+.sidebar-header {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid #e8eaed;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sidebar-logo { width: 32px; height: 32px; border-radius: 8px; }
+.sidebar-brand { font-weight: 700; font-size: 15px; color: #1a1d23; }
+
+.sidebar-section { padding: 14px 10px 4px; }
+
+.sidebar-section-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #b0b7c3;
+  padding: 0 10px;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: #6b7280;
+  font-size: 13.5px;
+  font-weight: 400;
+  text-decoration: none;
+  background: transparent;
+  position: relative;
+  transition: all 0.12s;
+  cursor: pointer;
+}
+
+.sidebar-link:hover { background: #f9fafb; }
+
+.sidebar-link.active {
+  color: #2563eb;
+  font-weight: 500;
+  background: #eff6ff;
+}
+
+.sidebar-link.active:hover { background: #eff6ff; }
+
+.sidebar-link-indicator {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  background: #2563eb;
+  border-radius: 0 3px 3px 0;
+}
+
+.sidebar-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.sidebar-link.active .sidebar-icon { opacity: 1; }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 14px 20px;
+  border-top: 1px solid #e8eaed;
+  flex-shrink: 0;
+}
+
+.sidebar-logout {
+  width: 100%;
+  padding: 10px;
+  border-radius: 7px;
+  border: 1px solid #e8eaed;
+  background: #fff;
+  color: #ef4444;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.12s;
+  font-family: inherit;
+}
+
+.sidebar-logout:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.sidebar-logout-icon { width: 16px; height: 16px; }
+
+.sidebar-mobile-toggle {
+  display: none;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 1001;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid #e8eaed;
+  background: #fff;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s;
+}
+
+.sidebar-mobile-toggle:hover { background: #f9fafb; }
+.sidebar-mobile-toggle svg { width: 20px; height: 20px; color: #1a1d23; }
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 999;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.sidebar-close {
+  display: none;
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: none;
+  background: #f3f4f6;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.sidebar-close:hover { background: #e5e7eb; }
+.sidebar-close svg { width: 18px; height: 18px; color: #1a1d23; }
+
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-mobile-toggle { display: flex; }
+  .sidebar-overlay.show { display: block; opacity: 1; }
+  .sidebar-close { display: flex; }
+}
+

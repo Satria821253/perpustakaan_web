@@ -110,6 +110,7 @@ export default function PinjamOffline() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [borrowResult, setBorrowResult] = useState(null);
 
   useEffect(() => {
     fetchBooks();
@@ -192,7 +193,8 @@ export default function PinjamOffline() {
     try {
       setLoading(true);
       setError(null);
-      await borrowingsAPI.borrowOffline(anggota.user_id, buku.id);
+      const result = await borrowingsAPI.borrowOffline(anggota.user_id, buku.id);
+      setBorrowResult(result);
       setSuccess(true);
     } catch (err) {
       setError(err.message);
@@ -206,7 +208,7 @@ export default function PinjamOffline() {
     setStep(1); setAnggota(null); setBuku(null);
     setSelectedAnggota(null); setSelectedBuku(null);
     setSearchAnggota(""); setSearchBuku("");
-    setDurasi(14); setSuccess(false);
+    setDurasi(14); setSuccess(false); setBorrowResult(null);
   };
 
   if (success) return (
@@ -221,7 +223,7 @@ export default function PinjamOffline() {
             <strong style={{ color:"#1a1d23" }}>{buku?.judul}</strong> berhasil dipinjamkan kepada
           </p>
           <p style={{ fontSize:14, color:"#8b92a5", marginBottom:24 }}>
-            <strong style={{ color:"#1a1d23" }}>{anggota?.nama}</strong> · Kembali <strong style={{ color:"#2563eb" }}>{tglKembali}</strong>
+            <strong style={{ color:"#1a1d23" }}>{anggota?.nama}</strong> · Kembali <strong style={{ color:"#2563eb" }}>{borrowResult?.tanggal_kembali || '14 hari lagi'}</strong>
           </p>
           <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
             <button onClick={reset} style={{ padding:"10px 24px", borderRadius:9, background:"#2563eb", color:"white", border:"none", fontSize:14, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
@@ -478,24 +480,18 @@ export default function PinjamOffline() {
                     </div>
                   </div>
                 </div>
-                <div>
-                  <label style={{ display:"block", fontSize:12, fontWeight:500, color:"#6b7280", marginBottom:8 }}>DURASI PEMINJAMAN</label>
-                  <div style={{ display:"flex", gap:10 }}>
-                    {[7, 14, 30].map(d => (
-                      <button key={d} onClick={() => setDurasi(d)} style={{ flex:1, padding:"12px", borderRadius:9, border: durasi === d ? "2px solid #2563eb" : "1px solid #e8eaed", background: durasi === d ? "#eff6ff" : "#fff", color: durasi === d ? "#2563eb" : "#6b7280", fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-                        {d} Hari
-                      </button>
-                    ))}
+                <div style={{ padding:16, background:"#f9fafb", borderRadius:9 }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                    <span style={{ fontSize:12, color:"#6b7280" }}>Durasi Peminjaman</span>
+                    <span style={{ fontSize:14, fontWeight:600, color:"#2563eb" }}>14 Hari (Default)</span>
                   </div>
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16, padding:16, background:"#f9fafb", borderRadius:9 }}>
-                  <div>
-                    <div style={{ fontSize:12, color:"#6b7280", marginBottom:4 }}>Tanggal Pinjam</div>
-                    <div style={{ fontSize:14, fontWeight:600, color:"#1a1d23" }}>{tglPinjam}</div>
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                    <span style={{ fontSize:12, color:"#6b7280" }}>Tanggal Pinjam</span>
+                    <span style={{ fontSize:13, fontWeight:500, color:"#1a1d23" }}>{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                   </div>
-                  <div>
-                    <div style={{ fontSize:12, color:"#6b7280", marginBottom:4 }}>Tanggal Kembali</div>
-                    <div style={{ fontSize:14, fontWeight:600, color:"#2563eb" }}>{tglKembali}</div>
+                  <div style={{ display:"flex", justifyContent:"space-between" }}>
+                    <span style={{ fontSize:12, color:"#6b7280" }}>Tanggal Kembali</span>
+                    <span style={{ fontSize:13, fontWeight:600, color:"#16a34a" }}>{new Date(Date.now() + 14*24*60*60*1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                   </div>
                 </div>
               </div>

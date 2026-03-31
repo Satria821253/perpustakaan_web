@@ -8,7 +8,29 @@ const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d
 const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
 
-function Avatar({ name, size = 30 }) {
+function Avatar({ name, photo, size = 30 }) {
+  if (photo) {
+    return (
+      <div style={{
+        width: size, height: size, borderRadius: "50%",
+        overflow: "hidden",
+        flexShrink: 0,
+        border: "2px solid #e8eaed"
+      }}>
+        <img 
+          src={photo.startsWith('http') ? photo : `http://localhost:5000${photo}`} 
+          alt={name}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          onError={(e) => {
+            // Fallback to initials if image fails to load
+            e.target.style.display = 'none';
+            e.target.parentElement.innerHTML = `<div style="width:100%;height:100%;background:${avatarColor(name)};display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:${size * 0.38}px">${initials(name)}</div>`;
+          }}
+        />
+      </div>
+    );
+  }
+  
   return (
     <div style={{
       width: size, height: size, borderRadius: "50%",
@@ -83,6 +105,7 @@ export default function DashboardPetugas() {
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [requestPerpanjangan, setRequestPerpanjangan] = useState([]);
   const [dendaAktif, setDendaAktif] = useState([]);
+  const [availableBooks, setAvailableBooks] = useState(0);
 
   useEffect(() => {
     const userData = JSON.parse(localStorage.getItem("user"));
@@ -120,6 +143,7 @@ export default function DashboardPetugas() {
         idPeminjaman: t.nomor_anggota,
         waktu: new Date(t.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         nama: t.user_nama,
+        photo: t.photo_profile,
         buku: t.book_judul,
         kanal: t.kanal,
         tipe: t.status === 'dipinjam' ? 'pinjam' : 'kembali',
@@ -132,15 +156,19 @@ export default function DashboardPetugas() {
       // Format request perpanjangan
       const formattedRequests = data.requestPerpanjangan.map(r => ({
         id: r.id,
+        borrowingId: r.borrowing_id,
         nama: r.user_nama,
+        photo: r.photo_profile,
         idAnggota: r.nomor_anggota,
         buku: r.book_judul,
         tglPinjam: new Date(r.tanggal_pinjam).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
         jatuhTempo: new Date(r.tanggal_kembali).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-        jatuhTempoBaru: new Date(new Date(r.tanggal_kembali).getTime() + 7*24*60*60*1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        jatuhTempoBaru: new Date(new Date(r.tanggal_kembali).getTime() + (r.durasi_hari || 7)*24*60*60*1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
         perpanjangan: `${r.perpanjangan_count}/3`,
         waktu: new Date(r.request_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-        hasDenda: false
+        hasDenda: r.denda > 0 && !r.denda_dibayar,
+        status: r.status,
+        durasiHari: r.durasi_hari || 7
       }));
       
       setRequestPerpanjangan(formattedRequests);
@@ -149,13 +177,26 @@ export default function DashboardPetugas() {
       const formattedDenda = data.dendaAktif.map(d => ({
         id: d.nomor_anggota,
         nama: d.user_nama,
+        photo: d.photo_profile,
         buku: d.book_judul,
-        tipe: d.kondisi_buku === 'hilang' ? 'hilang' : 'terlambat',
+        tipe: 'terlambat',
         hari: d.hari_terlambat,
         amount: d.denda
       }));
       
       setDendaAktif(formattedDenda);
+      
+      // Fetch available books
+      const booksRes = await fetch('http://localhost:5000/api/books?limit=1000', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (booksRes.ok) {
+        const booksData = await booksRes.json();
+        const available = booksData.books.filter(b => b.stok > 0).length;
+        setAvailableBooks(available);
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
       // Fallback ke data dummy
@@ -189,11 +230,17 @@ export default function DashboardPetugas() {
     },
     {
       icon: { bg:"#fffbeb", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> },
-      label:"Peminjaman Aktif", value:stats.peminjamanAktif, trend:`${stats.mendekatiJatuhTempo} mendekati jatuh tempo`, trendType:"warn"
+      label:"Peminjaman Aktif", 
+      value:stats.peminjamanAktif, 
+      trend:`${stats.mendekatiJatuhTempo} mendekati jatuh tempo`, 
+      trendType:"warn"
     },
     {
       icon: { bg:"#fff1f2", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> },
-      label:"Denda Belum Lunas", value:stats.dendaBelumLunas, trend:`Rp ${stats.totalDenda.toLocaleString('id')} tertunggak`, trendType:"danger"
+      label:"Denda Aktif", 
+      value:dendaAktif.length, 
+      trend:dendaAktif.length > 0 ? `Rp ${dendaAktif.reduce((sum, d) => sum + d.amount, 0).toLocaleString('id')} tertunggak` : 'Tidak ada denda', 
+      trendType:dendaAktif.length > 0 ? "danger" : "up"
     },
   ];
 
@@ -226,21 +273,44 @@ export default function DashboardPetugas() {
             </p>
           </div>
 
-          {/* Alert Banner - Hanya tampilkan 1 yang paling urgent */}
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: 8, padding: "12px 14px" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#ef4444", flexShrink: 0, marginTop: 5 }} />
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d23" }}>Budi Santoso — terlambat 4 hari</div>
-                    <div style={{ fontSize: 11.5, color: "#8b92a5", marginTop: 2 }}>Harry Potter · Denda Rp 20.000</div>
+          {/* Alert Banner - Dinamis dari data denda aktif */}
+          {dendaAktif.length > 0 && (
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: 8, padding: "12px 14px" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#ef4444", flexShrink: 0, marginTop: 5 }} />
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d23" }}>
+                        {dendaAktif[0].nama} — {dendaAktif[0].tipe === 'hilang' ? 'buku hilang' : `terlambat ${dendaAktif[0].hari} hari`}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "#8b92a5", marginTop: 2 }}>
+                        {dendaAktif[0].buku} · Denda Rp {dendaAktif[0].amount.toLocaleString('id')}
+                      </div>
+                    </div>
                   </div>
+                  <button 
+                    onClick={() => navigate('/dashboard/petugas/denda')}
+                    style={{ 
+                      fontSize: 11, 
+                      color: "#ef4444", 
+                      background: "white", 
+                      border: "1px solid #fecdd3",
+                      borderRadius: 6,
+                      padding: "4px 10px",
+                      cursor: "pointer", 
+                      fontFamily: "inherit", 
+                      fontWeight: 500,
+                      whiteSpace: "nowrap", 
+                      marginLeft: 12 
+                    }}
+                  >
+                    Lihat Detail
+                  </button>
                 </div>
-                <span style={{ fontSize: 11, color: "#b0b7c3", whiteSpace: "nowrap", marginLeft: 12 }}>Barusan</span>
               </div>
             </div>
-          </div>
+          )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
             {statsData.map((stat, i) => (
@@ -288,7 +358,7 @@ export default function DashboardPetugas() {
             <div style={{ padding: "14px 18px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 600, color: "#1a1d23" }}>Request Perpanjangan</span>
-                <Chip color="blue">{requestPerpanjangan.length} baru</Chip>
+                <Chip color="blue">{requestPerpanjangan.filter(r => r.status === 'pending').length} baru</Chip>
               </div>
               <button onClick={() => navigate("/dashboard/petugas/perpanjangan")} style={{ fontSize: 12, color: "#2563eb", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}>Lihat semua</button>
             </div>
@@ -302,10 +372,10 @@ export default function DashboardPetugas() {
               </thead>
               <tbody>
                 {requestPerpanjangan.slice(0, 2).map((r, i) => (
-                  <tr key={i} style={{ borderBottom: i < 1 ? "1px solid #f9fafb" : "none", cursor: "pointer", transition: "background 0.12s" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"} onClick={() => navigate(`/dashboard/petugas/peminjaman/${r.id}`)}>
+                  <tr key={i} style={{ borderBottom: i < 1 ? "1px solid #f9fafb" : "none", transition: "background 0.12s" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                     <td style={{ padding: "12px 16px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                        <Avatar name={r.nama} size={30} />
+                        <Avatar name={r.nama} photo={r.photo} size={30} />
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 500, color: "#1a1d23" }}>{r.nama}</div>
                           <div style={{ fontSize: 11, color: "#8b92a5" }}>{r.idAnggota}</div>
@@ -314,6 +384,7 @@ export default function DashboardPetugas() {
                     </td>
                     <td style={{ padding: "12px 16px" }}>
                       <div style={{ fontSize: 13, fontWeight: 500, color: "#1a1d23" }}>{r.buku}</div>
+                      <div style={{ fontSize: 11, color: "#8b92a5", marginTop: 2 }}>+{r.durasiHari} hari</div>
                     </td>
                     <td style={{ padding: "12px 16px", fontSize: 12, color: "#6b7280" }}>{r.tglPinjam}</td>
                     <td style={{ padding: "12px 16px" }}>
@@ -328,17 +399,35 @@ export default function DashboardPetugas() {
                       <div style={{ fontSize: 11, color: "#8b92a5" }}>{r.waktu}</div>
                     </td>
                     <td style={{ padding: "12px 16px", textAlign: "center" }}>
-                      {r.hasDenda ? (
+                      {r.status === 'approved' ? (
+                        <Chip color="green">✓ Disetujui</Chip>
+                      ) : r.status === 'rejected' ? (
+                        <Chip color="red">✗ Ditolak</Chip>
+                      ) : r.hasDenda ? (
                         <span style={{ display: "inline-flex", padding: "3px 8px", borderRadius: 5, fontSize: 11, fontWeight: 600, background: "#fff1f2", color: "#ef4444" }}>⚠️ Denda</span>
                       ) : (
                         <span style={{ fontSize: 11, color: "#8b92a5" }}>—</span>
                       )}
                     </td>
                     <td style={{ padding: "12px 16px" }}>
-                      <div style={{ display: "flex", gap: 5, justifyContent: "center" }}>
-                        <button style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500, background: "#2563eb", color: "white", border: "none", cursor: "pointer", fontFamily: "inherit" }}>Setuju</button>
-                        <button style={{ padding: "5px 10px", borderRadius: 6, fontSize: 12, background: "#fff", color: "#6b7280", border: "1px solid #e8eaed", cursor: "pointer", fontFamily: "inherit" }}>Tolak</button>
-                      </div>
+                      {r.status === 'pending' ? (
+                        <div style={{ display: "flex", gap: 5, justifyContent: "center" }}>
+                          <button 
+                            onClick={() => navigate('/dashboard/petugas/perpanjangan')}
+                            style={{ padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500, background: "#2563eb", color: "white", border: "none", cursor: "pointer", fontFamily: "inherit" }}
+                          >
+                            Setuju
+                          </button>
+                          <button 
+                            onClick={() => navigate('/dashboard/petugas/perpanjangan')}
+                            style={{ padding: "5px 10px", borderRadius: 6, fontSize: 12, background: "#fff", color: "#6b7280", border: "1px solid #e8eaed", cursor: "pointer", fontFamily: "inherit" }}
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ textAlign: "center", fontSize: 11, color: "#8b92a5" }}>—</div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -347,115 +436,67 @@ export default function DashboardPetugas() {
           </div>
 
           <div style={{ fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.6px", color: "#b0b7c3", margin: "20px 0 12px", display: "flex", alignItems: "center", gap: 8 }}>
-            Transaksi & Denda Hari Ini
+            Transaksi Hari Ini
             <div style={{ flex: 1, height: 1, background: "#e8eaed" }} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 420px", gap: 16 }}>
-            <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: 12, overflow: "hidden" }}>
+          <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: 12, overflow: "hidden" }}>
               <div style={{ padding: "14px 18px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontSize: 13.5, fontWeight: 600, color: "#1a1d23" }}>Transaksi Hari Ini</span>
                 <button onClick={() => navigate("/dashboard/petugas/riwayat")} style={{ fontSize: 12, color: "#2563eb", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}>Lihat semua</button>
               </div>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr>
-                    {["Jam", "Anggota", "Buku", "Kanal", "Tipe", "Petugas", "Denda"].map(h => (
-                      <th key={h} style={{ padding: "10px 16px", textAlign: h === "Denda" ? "right" : "left", fontSize: 11, fontWeight: 600, color: "#b0b7c3", textTransform: "uppercase", letterSpacing: "0.5px", background: "#f9fafb", borderBottom: "1px solid #f3f4f6" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentTransactions.map((t, i) => {
-                    const chipTipe = (tipe) => {
-                      const m = { pinjam:{color:"blue",label:"Pinjam"}, kembali:{color:"green",label:"Kembali"}, terlambat:{color:"red",label:"Terlambat"}, perpanjang:{color:"amber",label:"Perpanjang"} };
-                      const c = m[tipe]||{color:"gray",label:tipe};
-                      return <Chip color={c.color}>{c.label}</Chip>;
-                    };
-                    return (
-                      <tr key={i} style={{ borderBottom: i < recentTransactions.length-1 ? "1px solid #f9fafb" : "none", cursor: "pointer", transition: "background 0.12s" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"} onClick={() => navigate(`/dashboard/petugas/peminjaman/${t.id}`)}>
-                        <td style={{ padding: "12px 16px", color: "#b0b7c3", fontSize: 12, whiteSpace: "nowrap" }}>{t.waktu}</td>
-                        <td style={{ padding: "12px 16px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <Avatar name={t.nama} size={28} />
-                            <div>
-                              <div style={{ fontSize: 13, fontWeight: 500, color: "#1a1d23" }}>{t.nama}</div>
-                              <div style={{ fontSize: 11, color: "#8b92a5" }}>{t.idPeminjaman}</div>
+              <div 
+                className="transaction-scroll-container"
+                style={{ 
+                  maxHeight: "400px", 
+                  overflowY: "auto"
+                }}
+              >
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
+                    <tr>
+                      {["Jam", "Anggota", "Buku", "Kanal", "Tipe", "Petugas", "Denda"].map(h => (
+                        <th key={h} style={{ padding: "10px 16px", textAlign: h === "Denda" ? "right" : "left", fontSize: 11, fontWeight: 600, color: "#b0b7c3", textTransform: "uppercase", letterSpacing: "0.5px", background: "#f9fafb", borderBottom: "1px solid #f3f4f6" }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentTransactions.map((t, i) => {
+                      const chipTipe = (tipe) => {
+                        const m = { pinjam:{color:"blue",label:"Pinjam"}, kembali:{color:"green",label:"Kembali"}, terlambat:{color:"red",label:"Terlambat"}, perpanjang:{color:"amber",label:"Perpanjang"} };
+                        const c = m[tipe]||{color:"gray",label:tipe};
+                        return <Chip color={c.color}>{c.label}</Chip>;
+                      };
+                      return (
+                        <tr key={i} style={{ borderBottom: i < recentTransactions.length-1 ? "1px solid #f9fafb" : "none", cursor: "pointer", transition: "background 0.12s" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"} onClick={() => navigate(`/dashboard/petugas/peminjaman/${t.id}`)}>
+                          <td style={{ padding: "12px 16px", color: "#b0b7c3", fontSize: 12, whiteSpace: "nowrap" }}>{t.waktu}</td>
+                          <td style={{ padding: "12px 16px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <Avatar name={t.nama} photo={t.photo} size={28} />
+                              <div>
+                                <div style={{ fontSize: 13, fontWeight: 500, color: "#1a1d23" }}>{t.nama}</div>
+                                <div style={{ fontSize: 11, color: "#8b92a5" }}>{t.idPeminjaman}</div>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td style={{ padding: "12px 16px", color: "#6b7280", fontSize: 12.5 }}>{t.buku}</td>
-                        <td style={{ padding: "12px 16px" }}><Chip color={t.kanal==="online"?"green":"purple"}>{t.kanal==="online"?"Online":"Offline"}</Chip></td>
-                        <td style={{ padding: "12px 16px" }}>{chipTipe(t.tipe)}</td>
-                        <td style={{ padding: "12px 16px", fontSize: 12, color: "#6b7280" }}>{t.petugas}</td>
-                        <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                          {t.denda ? (
-                            <span style={{ fontSize: 12, fontWeight: 600, color: "#ef4444" }}>Rp {t.denda.toLocaleString()}</span>
-                          ) : (
-                            <span style={{ fontSize: 11, color: "#d1d5db" }}>—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: 12, overflow: "hidden" }}>
-              <div style={{ padding: "14px 18px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 13.5, fontWeight: 600, color: "#1a1d23" }}>Denda Aktif</span>
-                  <Chip color="red">{dendaAktif.length} kasus</Chip>
-                </div>
-                <button onClick={() => navigate("/dashboard/petugas/denda")} style={{ fontSize: 12, color: "#2563eb", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", fontWeight: 500 }}>Kelola</button>
-              </div>
-              <div>
-                {dendaAktif.slice(0, 4).map((d, i) => (
-                  <div key={i} style={{
-                    display: "flex", alignItems: "center", justifyContent: "space-between",
-                    padding: "12px 16px",
-                    borderBottom: i < Math.min(dendaAktif.length - 1, 3) ? "1px solid #f9fafb" : "none",
-                    cursor: "pointer",
-                    transition: "background 0.12s"
-                  }} onMouseEnter={(e) => e.currentTarget.style.background = "#f9fafb"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"} onClick={() => navigate(`/dashboard/petugas/denda/${d.id}`)}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1 }}>
-                      <Avatar name={d.nama} size={32} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 500, color: "#1a1d23" }}>{d.nama}</div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
-                          <span style={{ fontSize: 11, color: "#8b92a5" }}>{d.id}</span>
-                          <span style={{ fontSize: 11, color: "#d1d5db" }}>•</span>
-                          <span style={{ fontSize: 11, color: "#8b92a5", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.buku}</span>
-                        </div>
-                        <div style={{ marginTop: 4 }}>
-                          <Chip color={d.tipe==="hilang"?"pink":"red"}>
-                            {d.tipe==="hilang" ? "Hilang" : `Terlambat ${d.hari} hari`}
-                          </Chip>
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ textAlign: "right", marginLeft: 12 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: "#ef4444" }}>Rp {d.amount.toLocaleString("id")}</div>
-                      <button style={{ marginTop: 6, padding: "5px 12px", borderRadius: 6, fontSize: 11.5, fontWeight: 500, background: "#2563eb", color: "white", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
-                        {d.tipe==="hilang"?"Proses":"Tagih"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                <div style={{ padding: "12px 16px", borderTop: "1px solid #f3f4f6" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
-                    <span style={{ color: "#8b92a5" }}>Total tertunggak</span>
-                    <span style={{ fontWeight: 600, color: "#ef4444" }}>Rp {stats.totalDenda.toLocaleString('id')}</span>
-                  </div>
-                  <div style={{ height: 5, background: "#f3f4f6", borderRadius: 4, overflow: "hidden" }}>
-                    <div style={{ height: "100%", width: `${Math.min((dendaAktif.slice(0,4).reduce((a,b)=>a+b.amount,0)/stats.totalDenda)*100, 100)}%`, background: "#ef4444", borderRadius: 4 }} />
-                  </div>
-                  <div style={{ fontSize: 11, color: "#b0b7c3", marginTop: 4 }}>{Math.min(dendaAktif.length, 4)} dari {dendaAktif.length} kasus ditampilkan</div>
-                </div>
+                          </td>
+                          <td style={{ padding: "12px 16px", color: "#6b7280", fontSize: 12.5 }}>{t.buku}</td>
+                          <td style={{ padding: "12px 16px" }}><Chip color={t.kanal==="online"?"green":"purple"}>{t.kanal==="online"?"Online":"Offline"}</Chip></td>
+                          <td style={{ padding: "12px 16px" }}>{chipTipe(t.tipe)}</td>
+                          <td style={{ padding: "12px 16px", fontSize: 12, color: "#6b7280" }}>{t.petugas}</td>
+                          <td style={{ padding: "12px 16px", textAlign: "right" }}>
+                            {t.denda ? (
+                              <span style={{ fontSize: 12, fontWeight: 600, color: "#ef4444" }}>Rp {t.denda.toLocaleString()}</span>
+                            ) : (
+                              <span style={{ fontSize: 11, color: "#d1d5db" }}>—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
-          </div>
         </div>
       </div>
     </div>

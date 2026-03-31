@@ -5,6 +5,11 @@ import Login from "./pages/Login";
 import DashboardAdmin from "./pages/DashboardAdmin";
 import DashboardPetugas from "./pages/DashboardPetugas";
 import PinjamOffline from "./pages/PinjamOffline";
+import PinjamOnline from "./pages/PinjamOnline";
+import KembaliOffline from "./pages/KembaliOffline";
+import KembaliOnline from "./pages/KembaliOnline";
+import PeminjamanAktif from "./pages/PeminjamanAktif";    
+import RiwayatPeminjaman from "./pages/RiwayatPeminjaman";
 import ExtensionRequests from "./pages/ExtensionRequests";
 import ManageBooks from "./pages/ManageBooks";
 import BookCatalog from "./pages/BookCatalog";
@@ -154,9 +159,34 @@ function App() {
             <PinjamOffline />
           </ProtectedRoute>
         } />
+        <Route path="/dashboard/petugas/pinjam-online" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <PinjamOnline />
+          </ProtectedRoute>
+        } />
         <Route path="/dashboard/petugas/perpanjangan" element={
           <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
             <ExtensionRequests />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/kembali-offline" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <KembaliOffline />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/kembali-online" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <KembaliOnline />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/peminjaman-aktif" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <PeminjamanAktif />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/riwayat" element={
+          <ProtectedRoute allowedRoles={ADMIN_PETUGAS_ROLES}>
+            <RiwayatPeminjaman />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/petugas/katalog" element={

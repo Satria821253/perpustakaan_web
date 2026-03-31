@@ -78,12 +78,12 @@ export default function BookDetail() {
                   </div>
                 </div>
               )}
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
+                <span style={{ color: "#6b7280" }}>Stok</span>
+                <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.stok}</span>
+              </div>
               {!isPetugas && (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
-                    <span style={{ color: "#6b7280" }}>Stok</span>
-                    <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.stok}</span>
-                  </div>
                   <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
                     <span style={{ color: "#6b7280" }}>Dipinjam</span>
                     <span style={{ fontWeight: 600, color: "#1a1d23" }}>{book.total_dipinjam || 0}</span>

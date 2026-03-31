@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const { authMiddleware } = require('../middleware/auth');
 
 // Get dashboard stats
 router.get('/stats', async (req, res) => {
@@ -363,7 +364,7 @@ router.get('/chart-data', async (req, res) => {
 });
 
 // Get dashboard petugas
-router.get('/petugas', async (req, res) => {
+router.get('/petugas', authMiddleware, async (req, res) => {
   try {
     // Stats hari ini
     const [peminjamanHariIni] = await db.execute(
@@ -392,24 +393,35 @@ router.get('/petugas', async (req, res) => {
     const selisihPeminjaman = peminjamanHariIni[0].total - peminjamanKemarin[0].total;
     const selisihPengembalian = pengembalianHariIni[0].total - pengembalianKemarin[0].total;
 
-    // Request perpanjangan
+    // Request perpanjangan - tampilkan pending dan yang baru diproses hari ini
     const [requestPerpanjangan] = await db.execute(`
       SELECT 
-        b.id,
+        er.id,
+        er.borrowing_id,
+        er.durasi_hari,
+        er.status,
+        er.created_at as request_time,
+        er.approved_at,
         u.nama as user_nama,
+        u.photo_profile,
         a.nomor_anggota,
         bk.judul as book_judul,
         b.tanggal_pinjam,
         b.tanggal_kembali,
-        b.perpanjangan_count,
-        b.created_at as request_time
-      FROM borrowings b
+        b.jumlah_perpanjangan as perpanjangan_count,
+        b.denda,
+        b.denda_dibayar
+      FROM extension_requests er
+      INNER JOIN borrowings b ON er.borrowing_id = b.id
       INNER JOIN anggota a ON b.anggota_id = a.id
       INNER JOIN users u ON a.user_id = u.id
       INNER JOIN books bk ON b.book_id = bk.id
-      WHERE b.status = "dipinjam" AND b.perpanjangan_count < 3
-      ORDER BY b.created_at DESC
-      LIMIT 5
+      WHERE er.status = 'pending' 
+         OR (er.status IN ('approved', 'rejected') AND DATE(er.approved_at) = CURDATE())
+      ORDER BY 
+        CASE WHEN er.status = 'pending' THEN 0 ELSE 1 END,
+        er.created_at DESC
+      LIMIT 10
     `);
 
     // Transaksi hari ini
@@ -417,6 +429,7 @@ router.get('/petugas', async (req, res) => {
       SELECT 
         b.created_at,
         u.nama as user_nama,
+        u.photo_profile,
         a.nomor_anggota,
         bk.judul as book_judul,
         b.kanal,
@@ -437,11 +450,11 @@ router.get('/petugas', async (req, res) => {
     const [dendaAktif] = await db.execute(`
       SELECT 
         u.nama as user_nama,
+        u.photo_profile,
         a.nomor_anggota,
         bk.judul as book_judul,
         b.denda,
-        DATEDIFF(CURDATE(), b.tanggal_kembali) as hari_terlambat,
-        b.kondisi_buku
+        DATEDIFF(CURDATE(), b.tanggal_kembali) as hari_terlambat
       FROM borrowings b
       INNER JOIN anggota a ON b.anggota_id = a.id
       INNER JOIN users u ON a.user_id = u.id

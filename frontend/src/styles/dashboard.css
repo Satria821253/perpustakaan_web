@@ -421,3 +421,42 @@ button:focus-visible {
     padding: 16px;
   }
 }
+
+/* Custom Scrollbar */
+.transaction-scroll-container {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db #f9fafb;
+}
+
+.transaction-scroll-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.transaction-scroll-container::-webkit-scrollbar-track {
+  background: #f9fafb;
+  border-radius: 3px;
+}
+
+.transaction-scroll-container::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.transaction-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Remove focus outline blue color */
+*:focus {
+  outline: none !important;
+}
+
+*:focus-visible {
+  outline: 2px solid #e8eaed !important;
+  outline-offset: 2px;
+}
+
+/* Remove blue highlight on click */
+* {
+  -webkit-tap-highlight-color: transparent;
+}

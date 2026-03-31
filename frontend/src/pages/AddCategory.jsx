@@ -18,12 +18,6 @@ export default function AddCategory() {
     '#ec4899', '#06b6d4', '#64748b', '#d97706', '#16a34a'
   ];
 
-  useEffect(() => {
-    if (id) {
-      fetchCategory();
-    }
-  }, [id]);
-
   const fetchCategory = async () => {
     try {
       setLoading(true);
@@ -33,13 +27,20 @@ export default function AddCategory() {
         description: response.data.description || '',
         color: response.data.color || '#3b82f6'
       });
-    } catch (error) {
+    } catch {
       alert('Gagal memuat data kategori');
       navigate('/dashboard/categories');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (id) {
+      fetchCategory();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

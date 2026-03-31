@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS settings (
 
 -- Insert default settings
 INSERT INTO settings (setting_key, setting_value, description) VALUES
-('durasi_pinjam_default', '7', 'Durasi peminjaman default (hari)'),
+('durasi_pinjam_default', '14', 'Durasi peminjaman default (hari)'),
 ('denda_per_hari', '1000', 'Denda keterlambatan per hari (Rupiah)'),
 ('max_pinjam_per_user', '3', 'Maksimal buku yang bisa dipinjam per user'),
 ('point_baca_preview', '5', 'Point untuk membaca preview buku'),

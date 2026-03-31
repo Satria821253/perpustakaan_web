@@ -8,7 +8,7 @@ export default function DashboardLayout({ title = "Dashboard", children }) {
 
   return (
     <div className="dashboard-container">
-      {isPetugas ? <DashboardSidebarPetugas /> : <DashboardSidebar />}
+      {isPetugas ? < DashboardSidebarPetugas/> : <DashboardSidebar />}
       <div className="main">
         <DashboardTopbar title={title} />
         <div className="content">
