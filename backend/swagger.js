@@ -11,7 +11,11 @@ const options = {
     servers: [
       {
         url: "http://localhost:5000",
-        description: "Development Server"
+        description: "Development Server (Local)"
+      },
+      {
+        url: "https://api.eibook.com",
+        description: "Production Server (Coming Soon)"
       }
     ],
     components: {

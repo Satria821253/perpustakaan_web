@@ -104,6 +104,7 @@ const router = express.Router();
  */
 // Register (anggota only)
 router.post("/register", async (req, res) => {
+  const connection = await db.getConnection();
   try {
     const { email, password, nama, no_telepon } = req.body;
 
@@ -111,17 +112,27 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ message: "Semua field wajib diisi" });
     }
 
-    const [existing] = await db.query("SELECT id FROM users WHERE email = ?", [email]);
+    const [existing] = await connection.query("SELECT id FROM users WHERE email = ?", [email]);
     if (existing.length > 0) {
       return res.status(400).json({ message: "Email sudah terdaftar" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    await connection.beginTransaction();
+
+    // Insert ke tabel users
+    const [userResult] = await connection.query(
+      "INSERT INTO users (email, password, nama, role) VALUES (?, ?, ?, 'anggota')",
+      [email, hashedPassword, nama]
+    );
+
+    const userId = userResult.insertId;
+
     // Generate nomor anggota
     const year = new Date().getFullYear();
-    const [lastMember] = await db.query(
-      "SELECT nomor_anggota FROM users WHERE role = 'anggota' ORDER BY id DESC LIMIT 1"
+    const [lastMember] = await connection.query(
+      "SELECT nomor_anggota FROM anggota ORDER BY id DESC LIMIT 1"
     );
     
     let nextNumber = 1;
@@ -132,16 +143,19 @@ router.post("/register", async (req, res) => {
     
     const nomorAnggota = `ANG-${year}-${String(nextNumber).padStart(4, '0')}`;
 
-    const [result] = await db.query(
-      "INSERT INTO users (email, password, nama, no_telepon, nomor_anggota, role, koin) VALUES (?, ?, ?, ?, ?, 'anggota', 100)",
-      [email, hashedPassword, nama, no_telepon, nomorAnggota]
+    // Insert ke tabel anggota
+    await connection.query(
+      "INSERT INTO anggota (user_id, nomor_anggota, no_telepon, koin, status) VALUES (?, ?, ?, 100, 'active')",
+      [userId, nomorAnggota, no_telepon]
     );
+
+    await connection.commit();
 
     // Log audit
     try {
-      await db.query(
+      await connection.query(
         "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'create', 'users', ?, ?)",
-        [result.insertId, result.insertId, nama]
+        [userId, userId, nama]
       );
     } catch (logError) {
       console.log('Audit log error:', logError);
@@ -149,11 +163,15 @@ router.post("/register", async (req, res) => {
 
     res.status(201).json({ 
       message: "Registrasi berhasil! Bonus 100 koin 🎉",
-      userId: result.insertId,
+      userId: userId,
       nomorAnggota
     });
   } catch (error) {
+    await connection.rollback();
+    console.error('Register error:', error);
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  } finally {
+    connection.release();
   }
 });
 
@@ -238,7 +256,13 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ message: "Email dan password wajib diisi" });
     }
 
-    const [users] = await db.query("SELECT * FROM users WHERE email = ?", [email]);
+    const [users] = await db.query(
+      `SELECT u.*, COALESCE(a.koin, 0) as koin, a.nomor_anggota, a.no_telepon as anggota_no_telepon
+       FROM users u
+       LEFT JOIN anggota a ON u.id = a.user_id
+       WHERE u.email = ?`,
+      [email]
+    );
     
     if (users.length === 0) {
       return res.status(401).json({ message: "Email atau password salah" });
@@ -420,6 +444,204 @@ router.get("/me", authMiddleware, async (req, res) => {
 
     res.json({ user: users[0] });
   } catch (error) {
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/auth/profile-complete:
+ *   get:
+ *     summary: Mobile - Get Complete Profile (All Data)
+ *     description: Mendapatkan semua data profile dalam 1 request (user, koin, stats, active borrowings, challenge progress)
+ *     tags: [Mobile - Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Complete profile data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     email:
+ *                       type: string
+ *                     nama:
+ *                       type: string
+ *                     no_telepon:
+ *                       type: string
+ *                     nomor_anggota:
+ *                       type: string
+ *                     photo_profile:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     status:
+ *                       type: string
+ *                     tanggal_daftar:
+ *                       type: string
+ *                 koin:
+ *                   type: object
+ *                   properties:
+ *                     saldo:
+ *                       type: integer
+ *                 stats:
+ *                   type: object
+ *                   properties:
+ *                     total_buku_dipinjam:
+ *                       type: integer
+ *                     buku_sedang_dipinjam:
+ *                       type: integer
+ *                     total_denda:
+ *                       type: integer
+ *                     total_review:
+ *                       type: integer
+ *                 active_borrowings:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 challenge_progress:
+ *                   type: object
+ *       401:
+ *         description: Token tidak valid
+ *       500:
+ *         description: Server error
+ */
+router.get("/profile-complete", authMiddleware, async (req, res) => {
+  try {
+    const user_id = req.user.id;
+
+    // 1. Get user data dengan koin dari tabel anggota
+    const [users] = await db.query(
+      `SELECT u.id, u.email, u.nama, u.role, u.photo_profile, u.created_at,
+              a.nomor_anggota, a.no_telepon, a.koin, a.status, a.tanggal_daftar
+       FROM users u
+       LEFT JOIN anggota a ON u.id = a.user_id
+       WHERE u.id = ?`,
+      [user_id]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({ message: "User tidak ditemukan" });
+    }
+
+    const userData = users[0];
+
+    // 2. Get stats
+    // Get anggota_id first
+    const [anggotaData] = await db.query(
+      "SELECT id FROM anggota WHERE user_id = ?",
+      [user_id]
+    );
+
+    let stats = {
+      total_buku_dipinjam: 0,
+      buku_sedang_dipinjam: 0,
+      total_denda: 0,
+      total_review: 0
+    };
+
+    if (anggotaData.length > 0) {
+      const anggota_id = anggotaData[0].id;
+
+      // Total buku dipinjam (semua waktu)
+      const [totalBorrowed] = await db.query(
+        "SELECT COUNT(*) as total FROM borrowings WHERE anggota_id = ?",
+        [anggota_id]
+      );
+      stats.total_buku_dipinjam = totalBorrowed[0].total;
+
+      // Buku sedang dipinjam
+      const [activeBorrowed] = await db.query(
+        "SELECT COUNT(*) as total FROM borrowings WHERE anggota_id = ? AND status = 'dipinjam'",
+        [anggota_id]
+      );
+      stats.buku_sedang_dipinjam = activeBorrowed[0].total;
+
+      // Total denda belum dibayar
+      const [unpaidFines] = await db.query(
+        "SELECT SUM(denda) as total FROM borrowings WHERE anggota_id = ? AND denda > 0 AND denda_dibayar = FALSE",
+        [anggota_id]
+      );
+      stats.total_denda = unpaidFines[0].total || 0;
+
+      // Total review
+      const [totalReviews] = await db.query(
+        "SELECT COUNT(*) as total FROM book_reviews WHERE user_id = ?",
+        [user_id]
+      );
+      stats.total_review = totalReviews[0].total;
+    }
+
+    // 3. Get active borrowings (max 5)
+    const [activeBorrowings] = await db.query(
+      `SELECT b.id, b.book_id, b.tanggal_pinjam, b.tanggal_kembali, b.status, b.denda, b.denda_dibayar,
+              bk.judul as book_judul, bk.cover_image, bk.rating, bk.total_rating, bk.total_dipinjam as book_total_dipinjam,
+              DATEDIFF(b.tanggal_kembali, CURDATE()) as hari_tersisa
+       FROM borrowings b
+       INNER JOIN anggota a ON b.anggota_id = a.id
+       INNER JOIN books bk ON b.book_id = bk.id
+       WHERE a.user_id = ? AND b.status = 'dipinjam'
+       ORDER BY b.tanggal_pinjam DESC
+       LIMIT 5`,
+      [user_id]
+    );
+
+    // 4. Get challenge progress
+    const [progress] = await db.query(
+      `SELECT 
+        COALESCE(p.books_read, 0) as books_read,
+        c.title,
+        c.target_books as target,
+        c.reward_koin,
+        COALESCE(p.is_completed, FALSE) as is_completed,
+        ROUND((COALESCE(p.books_read, 0) / c.target_books) * 100, 2) as percentage
+       FROM monthly_challenges c
+       LEFT JOIN user_challenge_progress p ON c.id = p.challenge_id AND p.user_id = ?
+       WHERE c.is_active = TRUE AND c.month = MONTH(CURDATE()) AND c.year = YEAR(CURDATE())
+       ORDER BY c.target_books DESC
+       LIMIT 1`,
+      [user_id]
+    );
+
+    const challengeProgress = progress.length > 0 ? progress[0] : {
+      books_read: 0,
+      title: null,
+      target: 0,
+      reward_koin: 0,
+      percentage: 0,
+      is_completed: false
+    };
+
+    // 5. Build response
+    res.json({
+      user: {
+        id: userData.id,
+        email: userData.email,
+        nama: userData.nama,
+        no_telepon: userData.no_telepon,
+        nomor_anggota: userData.nomor_anggota,
+        photo_profile: userData.photo_profile,
+        role: userData.role,
+        status: userData.status,
+        tanggal_daftar: userData.tanggal_daftar
+      },
+      koin: {
+        saldo: userData.koin || 0
+      },
+      stats,
+      active_borrowings: activeBorrowings,
+      challenge_progress: challengeProgress
+    });
+
+  } catch (error) {
+    console.error('Profile complete error:', error);
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }
 });

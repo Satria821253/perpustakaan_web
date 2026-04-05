@@ -59,8 +59,30 @@ CREATE TABLE IF NOT EXISTS book_reviews (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Tabel review_replies (Balasan Ulasan)
+CREATE TABLE IF NOT EXISTS review_replies (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  review_id INT NOT NULL,
+  user_id INT NOT NULL,
+  reply TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (review_id) REFERENCES book_reviews(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Tabel user_preferences (Preferensi User untuk Rekomendasi)
+CREATE TABLE IF NOT EXISTS user_preferences (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id INT NOT NULL,
+  preference_type ENUM('kategori', 'genre', 'pengarang') NOT NULL,
+  preference_value VARCHAR(100) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  UNIQUE KEY unique_user_book (user_id, book_id)
+  UNIQUE KEY unique_user_preference (user_id, preference_type, preference_value)
 );
 
 -- Tabel messages (Chat dengan Admin)

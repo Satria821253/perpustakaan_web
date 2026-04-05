@@ -3,6 +3,51 @@ const router = express.Router();
 const db = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
 
+/**
+ * @swagger
+ * /api/genres:
+ *   get:
+ *     summary: 📱 Mobile - Get List Genre
+ *     description: Ambil daftar genre buku (Romance, Fantasy, Mystery, dll)
+ *     tags: [Mobile - Books]
+ *     parameters:
+ *       - in: query
+ *         name: active_only
+ *         schema:
+ *           type: string
+ *           enum: [true, false]
+ *           default: true
+ *         description: Hanya tampilkan genre aktif
+ *     responses:
+ *       200:
+ *         description: List genre berhasil diambil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                       name:
+ *                         type: string
+ *                       slug:
+ *                         type: string
+ *                       description:
+ *                         type: string
+ *                       color:
+ *                         type: string
+ *                       book_count:
+ *                         type: integer
+ *       500:
+ *         description: Server error
+ */
 // Get all genres
 router.get('/', async (req, res) => {
   try {

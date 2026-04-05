@@ -153,6 +153,62 @@ router.post('/borrow-online', authMiddleware, async (req, res) => {
 // ============================================
 // GET LIST RESERVASI (Anggota & Petugas)
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/reservations:
+ *   get:
+ *     summary: 📱 Mobile - Get List Reservasi
+ *     description: Anggota melihat daftar reservasi (kode BRW) yang pernah dibuat
+ *     tags: [Mobile - Borrowings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [active, confirmed, expired, cancelled]
+ *         description: Filter by status
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *     responses:
+ *       200:
+ *         description: List reservasi berhasil diambil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 reservations:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                       code:
+ *                         type: string
+ *                       book_judul:
+ *                         type: string
+ *                       status:
+ *                         type: string
+ *                       expires_at:
+ *                         type: string
+ *                       created_at:
+ *                         type: string
+ *                 pagination:
+ *                   type: object
+ *       401:
+ *         description: Token tidak valid
+ */
 router.get('/reservations', authMiddleware, async (req, res) => {
   try {
     const { status, page = 1, limit = 20 } = req.query;
@@ -267,6 +323,49 @@ router.post('/cancel-reservation/:id', authMiddleware, async (req, res) => {
 // ============================================
 // GET LIST PEMINJAMAN
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/borrowings:
+ *   get:
+ *     summary: 📱 Mobile - Get List Peminjaman
+ *     description: Anggota melihat riwayat peminjaman (aktif & selesai)
+ *     tags: [Mobile - Borrowings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [dipinjam, dikembalikan, terlambat]
+ *         description: Filter by status
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *     responses:
+ *       200:
+ *         description: List peminjaman berhasil diambil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 borrowings:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 pagination:
+ *                   type: object
+ *       401:
+ *         description: Token tidak valid
+ */
 router.get('/borrowings', authMiddleware, async (req, res) => {
   try {
     const { status, kanal, user_id, page = 1, limit = 20 } = req.query;
@@ -275,7 +374,7 @@ router.get('/borrowings', authMiddleware, async (req, res) => {
     let query = `
       SELECT b.*, 
              u.nama as user_nama, u.photo_profile, a.nomor_anggota,
-             bk.judul as book_judul, bk.cover_image,
+             bk.judul as book_judul, bk.cover_image, bk.rating, bk.total_rating, bk.total_dipinjam as book_total_dipinjam,
              p.nama as petugas_nama,
              DATE_FORMAT(b.tanggal_pinjam, '%Y-%m-%d %H:%i:%s') as tanggal_pinjam_formatted,
              DATE_FORMAT(b.tanggal_kembali, '%Y-%m-%d') as tanggal_kembali_formatted,
@@ -365,7 +464,7 @@ router.get('/borrowings/:id', authMiddleware, async (req, res) => {
     const [borrowing] = await db.query(
       `SELECT b.*, 
               u.nama as user_nama, a.nomor_anggota, u.email, a.no_telepon,
-              bk.judul as book_judul, bk.cover_image, bk.pengarang,
+              bk.judul as book_judul, bk.cover_image, bk.pengarang, bk.rating, bk.total_rating, bk.total_dipinjam as book_total_dipinjam,
               p.nama as petugas_nama,
               DATE_FORMAT(b.tanggal_pinjam, '%Y-%m-%d %H:%i:%s') as tanggal_pinjam_formatted,
               DATE_FORMAT(b.tanggal_kembali, '%Y-%m-%d') as tanggal_kembali_formatted,
@@ -556,6 +655,62 @@ router.delete('/borrowings/:id', authMiddleware, async (req, res) => {
 // ============================================
 // REQUEST PERPANJANGAN (Anggota via Mobile)
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/extension-request:
+ *   post:
+ *     summary: 📱 Mobile - Request Perpanjangan Peminjaman
+ *     description: Anggota request perpanjangan 7/14/21 hari (max 3x perpanjangan = 21 hari total)
+ *     tags: [Mobile - Borrowings]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - borrowing_id
+ *               - durasi_hari
+ *             properties:
+ *               borrowing_id:
+ *                 type: integer
+ *                 example: 1
+ *               durasi_hari:
+ *                 type: integer
+ *                 enum: [7, 14, 21]
+ *                 example: 7
+ *                 description: Durasi perpanjangan (7 hari = 1x, 14 hari = 2x, 21 hari = 3x)
+ *               reason:
+ *                 type: string
+ *                 example: Belum selesai baca
+ *                 description: Alasan perpanjangan (opsional)
+ *     responses:
+ *       200:
+ *         description: Request perpanjangan berhasil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 request_id:
+ *                   type: integer
+ *                 durasi_hari:
+ *                   type: integer
+ *                 perpanjangan_terpakai:
+ *                   type: integer
+ *                 sisa_perpanjangan_setelah:
+ *                   type: integer
+ *       400:
+ *         description: Validasi gagal (sudah max perpanjangan, ada denda, dll)
+ *       401:
+ *         description: Token tidak valid
+ *       403:
+ *         description: Hanya anggota yang bisa request
+ */
 router.post('/extension-request', authMiddleware, async (req, res) => {
   const connection = await db.getConnection();
   
@@ -810,6 +965,62 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
 // ============================================
 // BAYAR DENDA SEBELUM GENERATE KODE (Anggota via Mobile)
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/pay-fine-before-return:
+ *   post:
+ *     summary: 📱 Mobile - Bayar Denda Sebelum Generate Kode Pengembalian
+ *     description: Bayar denda keterlambatan via koin/e-wallet sebelum generate kode pengembalian
+ *     tags: [Mobile - Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - borrowing_id
+ *               - payment_method
+ *             properties:
+ *               borrowing_id:
+ *                 type: integer
+ *                 example: 1
+ *               payment_method:
+ *                 type: string
+ *                 enum: [koin, dana, gopay, ovo, shopeepay, qris]
+ *                 example: koin
+ *                 description: Metode pembayaran
+ *     responses:
+ *       200:
+ *         description: Pembayaran denda berhasil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 amount:
+ *                   type: integer
+ *                 days_late:
+ *                   type: integer
+ *                 payment_method:
+ *                   type: string
+ *                 book_judul:
+ *                   type: string
+ *                 transaction_id:
+ *                   type: string
+ *                   nullable: true
+ *                 info:
+ *                   type: string
+ *                   nullable: true
+ *       400:
+ *         description: Tidak ada denda atau koin tidak cukup
+ *       401:
+ *         description: Token tidak valid
+ */
 router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
   const connection = await db.getConnection();
   
@@ -938,6 +1149,72 @@ router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
 // ============================================
 // GENERATE KODE PENGEMBALIAN (Anggota via Mobile)
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/generate-return-code:
+ *   post:
+ *     summary: 📱 Mobile - Generate Kode Pengembalian (RTN)
+ *     description: Anggota generate kode RTN-YYYYMMDD-XXX untuk pengembalian buku. Jika ada denda, bisa pilih bayar online atau di perpustakaan.
+ *     tags: [Mobile - Borrowings]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - borrowing_id
+ *             properties:
+ *               borrowing_id:
+ *                 type: integer
+ *                 example: 1
+ *                 description: ID peminjaman yang akan dikembalikan
+ *               payment_preference:
+ *                 type: string
+ *                 enum: [online, onsite]
+ *                 example: onsite
+ *                 description: Preferensi pembayaran denda (online=bayar sekarang, onsite=bayar di perpus)
+ *     responses:
+ *       200:
+ *         description: Kode pengembalian berhasil dibuat
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 code:
+ *                   type: string
+ *                   example: RTN-20260331-456
+ *                 expires_at:
+ *                   type: string
+ *                   format: date-time
+ *                 borrowing_id:
+ *                   type: integer
+ *                 warning:
+ *                   type: object
+ *                   description: Info denda jika ada
+ *                   properties:
+ *                     has_unpaid_fine:
+ *                       type: boolean
+ *                     fine_amount:
+ *                       type: integer
+ *                     days_late:
+ *                       type: integer
+ *                     message:
+ *                       type: string
+ *                     payment_options:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *       400:
+ *         description: Validasi gagal atau harus bayar denda dulu
+ *       401:
+ *         description: Token tidak valid
+ */
 router.post('/generate-return-code', authMiddleware, async (req, res) => {
   try {
     const { borrowing_id, payment_preference } = req.body;
@@ -1446,6 +1723,56 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
 // ============================================
 // RESERVASI BUKU (Anggota via Mobile)
 // ============================================
+/**
+ * @swagger
+ * /api/borrowings/reserve-book:
+ *   post:
+ *     summary: 📱 Mobile - Reservasi Buku (Generate Kode BRW)
+ *     description: Anggota reservasi buku via mobile, sistem generate kode BRW-YYYYMMDD-XXX yang berlaku 24 jam
+ *     tags: [Mobile - Borrowings]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - book_id
+ *             properties:
+ *               book_id:
+ *                 type: integer
+ *                 example: 1
+ *                 description: ID buku yang akan direservasi
+ *     responses:
+ *       200:
+ *         description: Reservasi berhasil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Reservasi berhasil
+ *                 code:
+ *                   type: string
+ *                   example: BRW-20260331-123
+ *                   description: Kode reservasi untuk ditunjukkan ke petugas
+ *                 expires_at:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Waktu kadaluarsa kode (24 jam)
+ *                 book_judul:
+ *                   type: string
+ *       400:
+ *         description: Validasi gagal (max 3 buku, ada denda, stok habis, dll)
+ *       401:
+ *         description: Token tidak valid
+ *       403:
+ *         description: Hanya anggota yang bisa reservasi
+ */
 router.post('/reserve-book', authMiddleware, async (req, res) => {
   const connection = await db.getConnection();
   

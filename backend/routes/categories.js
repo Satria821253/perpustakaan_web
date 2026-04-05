@@ -3,6 +3,51 @@ const router = express.Router();
 const db = require('../config/database');
 const { authMiddleware: authenticateToken, roleMiddleware: requireRole } = require('../middleware/auth');
 
+/**
+ * @swagger
+ * /api/categories:
+ *   get:
+ *     summary: 📱 Mobile - Get List Kategori
+ *     description: Ambil daftar kategori buku (Novel, Komik, Cerpen, dll)
+ *     tags: [Mobile - Books]
+ *     parameters:
+ *       - in: query
+ *         name: active_only
+ *         schema:
+ *           type: string
+ *           enum: [true, false]
+ *           default: true
+ *         description: Hanya tampilkan kategori aktif
+ *     responses:
+ *       200:
+ *         description: List kategori berhasil diambil
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                       name:
+ *                         type: string
+ *                       slug:
+ *                         type: string
+ *                       description:
+ *                         type: string
+ *                       color:
+ *                         type: string
+ *                       book_count:
+ *                         type: integer
+ *       500:
+ *         description: Server error
+ */
 // Get all categories
 router.get('/', async (req, res) => {
   try {

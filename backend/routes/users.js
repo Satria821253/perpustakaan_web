@@ -18,7 +18,7 @@ router.get('/search-members', authMiddleware, async (req, res) => {
     // If no query, return recent members
     if (!q) {
       const [members] = await db.query(
-        `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points,
+        `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin,
                 (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
                 (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
          FROM users u
@@ -35,7 +35,7 @@ router.get('/search-members', authMiddleware, async (req, res) => {
 
     // Search by nama, email, atau nomor_anggota
     const [members] = await db.query(
-      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points,
+      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin,
               (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
               (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
        FROM users u
@@ -67,7 +67,7 @@ router.get('/members/:id', authMiddleware, async (req, res) => {
 
     // Get member info
     const [member] = await db.query(
-      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points, a.tanggal_daftar
+      `SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.tanggal_daftar
        FROM users u
        INNER JOIN anggota a ON u.id = a.user_id
        WHERE u.id = ?`,
@@ -130,7 +130,7 @@ router.get('/members', authMiddleware, async (req, res) => {
     }
 
     let query = `
-      SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.points, a.tanggal_daftar,
+      SELECT u.id, u.nama, u.email, u.photo_profile, a.nomor_anggota, a.no_telepon, a.status, a.koin, a.tanggal_daftar,
              (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND status = 'dipinjam') as buku_dipinjam,
              (SELECT COUNT(*) FROM borrowings WHERE anggota_id = a.id AND denda > 0 AND denda_dibayar = FALSE) as denda_aktif
       FROM users u
@@ -184,6 +184,91 @@ router.get('/members', authMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Get members error:', error);
     res.status(500).json({ error: 'Gagal mengambil data anggota' });
+  }
+});
+
+// PUT update FCM token
+router.put("/fcm-token", authMiddleware, async (req, res) => {
+  try {
+    const { fcm_token } = req.body;
+    await db.query("UPDATE users SET fcm_token = ? WHERE id = ?", [fcm_token, req.user.id]);
+    res.json({ message: "FCM token berhasil disimpan" });
+  } catch (error) {
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+// GET pilihan kategori dan genre untuk onboarding
+router.get("/preferences/options", async (req, res) => {
+  try {
+    const [categories] = await db.query("SELECT id, name, slug FROM categories ORDER BY name");
+    const [genres] = await db.query("SELECT id, name, slug FROM genres ORDER BY name");
+    
+    // Ambil pengarang unik dari buku
+    const [pengarang] = await db.query(
+      "SELECT DISTINCT pengarang FROM books WHERE pengarang IS NOT NULL AND pengarang != '' ORDER BY pengarang LIMIT 50"
+    );
+    
+    res.json({
+      categories,
+      genres,
+      pengarang: pengarang.map(p => p.pengarang)
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+// POST simpan preferensi user (onboarding)
+router.post("/preferences", authMiddleware, async (req, res) => {
+  try {
+    const { kategori, genre, pengarang } = req.body;
+    // kategori: ['novel', 'komik'], genre: ['fiksi', 'romance'], pengarang: ['Andrea Hirata']
+
+    // Hapus preferensi lama
+    await db.query("DELETE FROM user_preferences WHERE user_id = ?", [req.user.id]);
+
+    // Insert preferensi baru
+    const values = [];
+    if (kategori && Array.isArray(kategori)) {
+      kategori.forEach(k => values.push([req.user.id, 'kategori', k]));
+    }
+    if (genre && Array.isArray(genre)) {
+      genre.forEach(g => values.push([req.user.id, 'genre', g]));
+    }
+    if (pengarang && Array.isArray(pengarang)) {
+      pengarang.forEach(p => values.push([req.user.id, 'pengarang', p]));
+    }
+
+    if (values.length > 0) {
+      await db.query(
+        "INSERT INTO user_preferences (user_id, preference_type, preference_value) VALUES ?",
+        [values]
+      );
+    }
+
+    res.json({ message: "Preferensi berhasil disimpan" });
+  } catch (error) {
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+// GET preferensi user
+router.get("/preferences", authMiddleware, async (req, res) => {
+  try {
+    const [prefs] = await db.query(
+      "SELECT preference_type, preference_value FROM user_preferences WHERE user_id = ?",
+      [req.user.id]
+    );
+
+    const result = { kategori: [], genre: [], pengarang: [] };
+    prefs.forEach(p => {
+      result[p.preference_type].push(p.preference_value);
+    });
+
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }
 });
 

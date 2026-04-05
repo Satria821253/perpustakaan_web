@@ -4,6 +4,7 @@ const { authMiddleware } = require("../middleware/auth");
 const { coverUpload, previewUpload } = require("../middleware/upload");
 const fs = require('fs');
 const pdfParse = require('pdf-parse');
+const aiRecommendation = require('../services/aiRecommendation');
 
 const router = express.Router();
 
@@ -333,8 +334,19 @@ router.get("/stats/summary", async (req, res) => {
  * @swagger
  * /api/books:
  *   get:
- *     summary: Mobile - Get Daftar Buku
- *     description: Ambil daftar buku dengan filter kategori, sort, dan search
+ *     summary: Mobile - Get Daftar Buku (Katalog Buku Terbaru)
+ *     description: |
+ *       Ambil daftar buku dengan filter kategori, sort, dan search.
+ *       
+ *       **Untuk katalog buku terbaru di home mobile:**
+ *       - Gunakan parameter `sort=newest&limit=10`
+ *       - Contoh: `/api/books?sort=newest&limit=10`
+ *       
+ *       **Opsi sorting:**
+ *       - `newest` = Buku terbaru (berdasarkan created_at)
+ *       - `popular` = Buku paling populer (berdasarkan total_dipinjam)
+ *       - `rating` = Buku rating tertinggi
+ *       - `most_read` = Buku paling banyak dibaca
  *     tags: [Mobile - Books]
  *     parameters:
  *       - in: query
@@ -342,31 +354,49 @@ router.get("/stats/summary", async (req, res) => {
  *         schema:
  *           type: string
  *           enum: [novel, komik, cerpen, majalah, ensiklopedia, buku_pelajaran, biografi]
- *         description: Filter berdasarkan kategori
+ *         description: Filter berdasarkan kategori (opsional)
+ *         example: novel
+ *       - in: query
+ *         name: genre
+ *         schema:
+ *           type: string
+ *         description: Filter berdasarkan genre slug (opsional)
+ *         example: romance
  *       - in: query
  *         name: sort
  *         schema:
  *           type: string
- *           enum: [popular, newest, rating]
+ *           enum: [popular, newest, rating, most_read]
  *           default: newest
- *         description: Sorting (popular=total_dipinjam, newest=created_at, rating=rating)
+ *         description: Sorting buku
+ *         example: newest
  *       - in: query
  *         name: search
  *         schema:
  *           type: string
- *         description: Cari berdasarkan judul atau pengarang
+ *         description: Cari berdasarkan judul, pengarang, atau ISBN
+ *         example: Harry Potter
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [tersedia, dipinjam, habis]
+ *         description: Filter berdasarkan status buku
+ *         example: tersedia
  *       - in: query
  *         name: page
  *         schema:
  *           type: integer
  *           default: 1
  *         description: Halaman (pagination)
+ *         example: 1
  *       - in: query
  *         name: limit
  *         schema:
  *           type: integer
  *           default: 20
  *         description: Jumlah data per halaman
+ *         example: 10
  *     responses:
  *       200:
  *         description: Daftar buku berhasil diambil
@@ -379,17 +409,136 @@ router.get("/stats/summary", async (req, res) => {
  *                   type: array
  *                   items:
  *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                         example: 1
+ *                       judul:
+ *                         type: string
+ *                         example: "Harry Potter and the Philosopher's Stone"
+ *                       pengarang:
+ *                         type: string
+ *                         example: "J.K. Rowling"
+ *                       penerbit:
+ *                         type: string
+ *                         example: "Gramedia Pustaka Utama"
+ *                       tahun_terbit:
+ *                         type: integer
+ *                         example: 2020
+ *                       isbn:
+ *                         type: string
+ *                         example: "978-602-03-1234-5"
+ *                       category_name:
+ *                         type: string
+ *                         example: "Novel"
+ *                       genre:
+ *                         type: string
+ *                         example: "Fantasy, Adventure"
+ *                       deskripsi:
+ *                         type: string
+ *                         example: "Kisah petualangan Harry Potter..."
+ *                       stok:
+ *                         type: integer
+ *                         example: 5
+ *                       status:
+ *                         type: string
+ *                         enum: [tersedia, dipinjam, habis, rusak]
+ *                         example: "tersedia"
+ *                       rating:
+ *                         type: number
+ *                         format: float
+ *                         example: 4.5
+ *                       total_rating:
+ *                         type: integer
+ *                         example: 120
+ *                       total_dipinjam:
+ *                         type: integer
+ *                         example: 350
+ *                       total_dibaca:
+ *                         type: integer
+ *                         example: 450
+ *                       cover_image:
+ *                         type: string
+ *                         example: "/uploads/covers/harry-potter.jpg"
+ *                       preview_pdf:
+ *                         type: string
+ *                         example: "/uploads/previews/harry-potter-preview.pdf"
+ *                       jumlah_halaman:
+ *                         type: integer
+ *                         example: 320
+ *                       created_at:
+ *                         type: string
+ *                         format: date-time
+ *                         example: "2024-01-15T10:30:00.000Z"
  *                 pagination:
  *                   type: object
  *                   properties:
  *                     page:
  *                       type: integer
+ *                       example: 1
  *                     limit:
  *                       type: integer
+ *                       example: 10
  *                     total:
  *                       type: integer
+ *                       example: 150
+ *             example:
+ *               books:
+ *                 - id: 1
+ *                   judul: "Harry Potter and the Philosopher's Stone"
+ *                   pengarang: "J.K. Rowling"
+ *                   penerbit: "Gramedia Pustaka Utama"
+ *                   tahun_terbit: 2020
+ *                   isbn: "978-602-03-1234-5"
+ *                   category_name: "Novel"
+ *                   genre: "Fantasy, Adventure"
+ *                   deskripsi: "Kisah petualangan Harry Potter di dunia sihir"
+ *                   stok: 5
+ *                   status: "tersedia"
+ *                   rating: 4.5
+ *                   total_rating: 120
+ *                   total_dipinjam: 350
+ *                   total_dibaca: 450
+ *                   cover_image: "/uploads/covers/harry-potter.jpg"
+ *                   preview_pdf: "/uploads/previews/harry-potter-preview.pdf"
+ *                   jumlah_halaman: 320
+ *                   created_at: "2024-01-15T10:30:00.000Z"
+ *                 - id: 2
+ *                   judul: "Laskar Pelangi"
+ *                   pengarang: "Andrea Hirata"
+ *                   penerbit: "Bentang Pustaka"
+ *                   tahun_terbit: 2019
+ *                   isbn: "978-602-03-5678-9"
+ *                   category_name: "Novel"
+ *                   genre: "Fiksi, Inspiratif"
+ *                   deskripsi: "Kisah inspiratif anak-anak Belitung"
+ *                   stok: 3
+ *                   status: "tersedia"
+ *                   rating: 4.8
+ *                   total_rating: 200
+ *                   total_dipinjam: 500
+ *                   total_dibaca: 600
+ *                   cover_image: "/uploads/covers/laskar-pelangi.jpg"
+ *                   preview_pdf: null
+ *                   jumlah_halaman: 280
+ *                   created_at: "2024-01-14T08:20:00.000Z"
+ *               pagination:
+ *                 page: 1
+ *                 limit: 10
+ *                 total: 150
  *       500:
  *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Terjadi kesalahan"
+ *                 error:
+ *                   type: string
+ *                   example: "Database connection failed"
  */
 router.get("/", async (req, res) => {
   try {
@@ -581,9 +730,108 @@ router.get("/", async (req, res) => {
 
 /**
  * @swagger
+ * /api/books/recommendations:
+ *   get:
+ *     summary: Mobile - Rekomendasi Buku Untukmu
+ *     tags: [Mobile - Books]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Buku rekomendasi berdasarkan preferensi user
+ */
+router.get("/recommendations/for-you", authMiddleware, async (req, res) => {
+  try {
+    console.log('[REKOMENDASI] user_id:', req.user.id);
+    // Ambil preferensi user
+    const [prefs] = await db.query(
+      "SELECT preference_type, preference_value FROM user_preferences WHERE user_id = ?",
+      [req.user.id]
+    );
+
+    if (prefs.length === 0) {
+      // Jika belum ada preferensi, gunakan AI recommendation
+      console.log('[AI RECOMMENDATION] User belum isi preferensi, menggunakan AI...');
+      const books = await aiRecommendation.getRecommendationsForUser(req.user.id);
+      return res.json({ 
+        books, 
+        message: books.length > 0 ? "Rekomendasi berdasarkan AI" : "Lengkapi preferensi untuk rekomendasi lebih personal"
+      });
+    }
+
+    // Kelompokkan preferensi
+    const kategoriPrefs = [];
+    const genrePrefs = [];
+    const pengarangPrefs = [];
+
+    prefs.forEach(p => {
+      if (p.preference_type === 'kategori') kategoriPrefs.push(p.preference_value);
+      if (p.preference_type === 'genre') genrePrefs.push(p.preference_value);
+      if (p.preference_type === 'pengarang') pengarangPrefs.push(p.preference_value);
+    });
+
+    // Ambil buku yang sudah pernah dipinjam (exclude)
+    const [borrowed] = await db.query(
+      `SELECT DISTINCT b.book_id FROM borrowings b
+       JOIN anggota a ON b.anggota_id = a.id
+       WHERE a.user_id = ?`,
+      [req.user.id]
+    );
+    const borrowedIds = borrowed.map(b => b.book_id);
+
+    // Query rekomendasi
+    let scoreParts = [];
+    const params = [];
+
+    if (kategoriPrefs.length > 0) {
+      scoreParts.push(`CASE WHEN c.slug IN (${kategoriPrefs.map(() => '?').join(',')}) THEN 3 ELSE 0 END`);
+      params.push(...kategoriPrefs);
+    }
+
+    if (pengarangPrefs.length > 0) {
+      scoreParts.push(`CASE WHEN b.pengarang IN (${pengarangPrefs.map(() => '?').join(',')}) THEN 2 ELSE 0 END`);
+      params.push(...pengarangPrefs);
+    }
+
+    if (genrePrefs.length > 0) {
+      scoreParts.push(`CASE WHEN EXISTS (SELECT 1 FROM book_genres bg2 JOIN genres g2 ON bg2.genre_id = g2.id WHERE bg2.book_id = b.id AND g2.slug IN (${genrePrefs.map(() => '?').join(',')})) THEN 2 ELSE 0 END`);
+      params.push(...genrePrefs);
+    }
+
+    const scoreFormula = scoreParts.length > 0 ? scoreParts.join(' + ') : '0';
+
+    let query = `
+      SELECT DISTINCT b.*, c.name as category_name,
+        GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as genre,
+        (${scoreFormula}) as relevance_score
+      FROM books b
+      LEFT JOIN categories c ON b.category_id = c.id
+      LEFT JOIN book_genres bg ON b.id = bg.book_id
+      LEFT JOIN genres g ON bg.genre_id = g.id
+      WHERE b.status = 'tersedia'
+    `;
+
+    if (borrowedIds.length > 0) {
+      query += ` AND b.id NOT IN (${borrowedIds.join(',')})`;
+    }
+
+    query += ` GROUP BY b.id HAVING relevance_score > 0 ORDER BY relevance_score DESC, b.rating DESC, b.total_dipinjam DESC LIMIT 20`;
+
+    const [books] = await db.query(query, params);
+
+    res.json({ books });
+  } catch (error) {
+    console.error('Recommendations error:', error);
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+/**
+ * @swagger
  * /api/books/{id}:
  *   get:
  *     summary: Mobile - Get Detail Buku
+ *     description: Ambil detail lengkap buku berdasarkan ID
  *     tags: [Mobile - Books]
  *     parameters:
  *       - in: path
@@ -592,6 +840,7 @@ router.get("/", async (req, res) => {
  *         schema:
  *           type: integer
  *         description: ID buku
+ *         example: 1
  *     responses:
  *       200:
  *         description: Detail buku berhasil diambil
@@ -605,34 +854,120 @@ router.get("/", async (req, res) => {
  *                   properties:
  *                     id:
  *                       type: integer
+ *                       example: 1
  *                     judul:
  *                       type: string
+ *                       example: "Harry Potter and the Philosopher's Stone"
  *                     pengarang:
  *                       type: string
+ *                       example: "J.K. Rowling"
  *                     penerbit:
  *                       type: string
+ *                       example: "Gramedia Pustaka Utama"
  *                     tahun_terbit:
  *                       type: integer
+ *                       example: 2020
  *                     isbn:
  *                       type: string
- *                     kategori:
+ *                       example: "978-602-03-1234-5"
+ *                     category_id:
+ *                       type: integer
+ *                       example: 1
+ *                     category_name:
  *                       type: string
+ *                       example: "Novel"
  *                     genre:
  *                       type: string
+ *                       example: "Fantasy, Adventure"
  *                     deskripsi:
  *                       type: string
+ *                       example: "Kisah petualangan Harry Potter di dunia sihir"
  *                     stok:
  *                       type: integer
+ *                       example: 5
  *                     status:
  *                       type: string
+ *                       enum: [tersedia, dipinjam, habis, rusak]
+ *                       example: "tersedia"
  *                     rating:
  *                       type: number
+ *                       format: float
+ *                       example: 4.5
+ *                     total_rating:
+ *                       type: integer
+ *                       example: 120
+ *                       description: Jumlah user yang memberikan rating
  *                     total_dipinjam:
  *                       type: integer
+ *                       example: 350
+ *                       description: Berapa kali buku dipinjam
+ *                     total_dibaca:
+ *                       type: integer
+ *                       example: 450
+ *                       description: Berapa kali buku dibaca
+ *                     cover_image:
+ *                       type: string
+ *                       example: "/uploads/covers/harry-potter.jpg"
+ *                     preview_pdf:
+ *                       type: string
+ *                       example: "/uploads/previews/harry-potter-preview.pdf"
+ *                     jumlah_halaman:
+ *                       type: integer
+ *                       example: 320
+ *                     created_at:
+ *                       type: string
+ *                       format: date-time
+ *                       example: "2024-01-15T10:30:00.000Z"
+ *                     updated_at:
+ *                       type: string
+ *                       format: date-time
+ *                       example: "2024-01-20T14:25:00.000Z"
+ *             example:
+ *               book:
+ *                 id: 1
+ *                 judul: "Harry Potter and the Philosopher's Stone"
+ *                 pengarang: "J.K. Rowling"
+ *                 penerbit: "Gramedia Pustaka Utama"
+ *                 tahun_terbit: 2020
+ *                 isbn: "978-602-03-1234-5"
+ *                 category_id: 1
+ *                 category_name: "Novel"
+ *                 genre: "Fantasy, Adventure"
+ *                 deskripsi: "Kisah petualangan Harry Potter di dunia sihir. Seorang anak yatim piatu yang tinggal bersama keluarga Dursley yang kejam, hingga suatu hari ia mendapat surat dari Hogwarts School of Witchcraft and Wizardry."
+ *                 stok: 5
+ *                 status: "tersedia"
+ *                 rating: 4.5
+ *                 total_rating: 120
+ *                 total_dipinjam: 350
+ *                 total_dibaca: 450
+ *                 cover_image: "/uploads/covers/harry-potter.jpg"
+ *                 preview_pdf: "/uploads/previews/harry-potter-preview.pdf"
+ *                 jumlah_halaman: 320
+ *                 created_at: "2024-01-15T10:30:00.000Z"
+ *                 updated_at: "2024-01-20T14:25:00.000Z"
  *       404:
  *         description: Buku tidak ditemukan
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Buku tidak ditemukan"
  *       500:
  *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Terjadi kesalahan"
+ *                 error:
+ *                   type: string
+ *                   example: "Database connection failed"
  */
 router.get("/:id", async (req, res) => {
   try {
