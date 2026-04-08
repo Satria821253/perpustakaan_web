@@ -5,8 +5,129 @@ const { coverUpload, previewUpload } = require("../middleware/upload");
 const fs = require('fs');
 const pdfParse = require('pdf-parse');
 const aiRecommendation = require('../services/aiRecommendation');
+const axios = require('axios');
 
 const router = express.Router();
+
+// Helper function to translate text using MyMemory API
+async function translateText(text, sourceLang = 'id', targetLang = 'en') {
+  try {
+    if (!text || text.trim().length === 0) return text;
+    
+    // TEMPORARY: Mock translation for testing (remove when MyMemory quota resets)
+    const MOCK_MODE = process.env.MOCK_TRANSLATION === 'true';
+    if (MOCK_MODE) {
+      console.log(`[TRANSLATE MOCK] "${text.substring(0, 50)}..."`);
+      // Simple word replacement for demo
+      return text
+        .replace(/Bab/g, 'Chapter')
+        .replace(/Bagian/g, 'Part')
+        .replace(/Pendahuluan/g, 'Introduction')
+        .replace(/oleh/g, 'by')
+        .replace(/Halaman/g, 'Page')
+        .replace(/Sinopsis/g, 'Synopsis')
+        .replace(/Cerita/g, 'Story')
+        .replace(/dimulai/g, 'begins')
+        .replace(/dengan/g, 'with');
+    }
+    
+    console.log(`[TRANSLATE] Translating: "${text.substring(0, 50)}..." from ${sourceLang} to ${targetLang}`);
+    
+    // MyMemory API limit: 500 chars per request
+    const maxLength = 450;
+    if (text.length <= maxLength) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sourceLang}|${targetLang}`;
+      const response = await axios.get(url, { timeout: 10000 });
+      
+      console.log(`[TRANSLATE] Response status: ${response.data.responseStatus}, translated: "${response.data.responseData.translatedText.substring(0, 50)}..."`);
+      
+      return response.data.responseData.translatedText;
+    }
+    
+    // Split long text into chunks
+    const sentences = text.match(/[^.!?]+[.!?]+/g) || [text];
+    const translatedSentences = [];
+    
+    for (const sentence of sentences) {
+      if (sentence.trim().length === 0) continue;
+      
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(sentence.trim())}&langpair=${sourceLang}|${targetLang}`;
+      const response = await axios.get(url, { timeout: 10000 });
+      
+      translatedSentences.push(response.data.responseData.translatedText);
+      await new Promise(resolve => setTimeout(resolve, 200)); // Rate limit
+    }
+    
+    return translatedSentences.join(' ');
+  } catch (error) {
+    console.error('[TRANSLATE ERROR]', error.message);
+    if (error.response) {
+      console.error('[TRANSLATE ERROR] Response:', error.response.status, error.response.data);
+    }
+    return text; // Return original if translation fails
+  }
+}
+
+// Helper function to translate multiple texts in parallel with batching
+async function translateBatch(texts, sourceLang = 'id', targetLang = 'en', batchSize = 3) {
+  const results = [];
+  
+  // Process in batches to avoid rate limit
+  for (let i = 0; i < texts.length; i += batchSize) {
+    const batch = texts.slice(i, i + batchSize);
+    const batchPromises = batch.map(text => translateText(text, sourceLang, targetLang));
+    
+    const batchResults = await Promise.all(batchPromises);
+    results.push(...batchResults);
+    
+    // Delay between batches
+    if (i + batchSize < texts.length) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
+  }
+  
+  return results;
+}
+
+// Helper function to track book reads
+async function trackBookRead(bookId, userId, readType = 'pdf') {
+  try {
+    // Check if user already read this book
+    const [existing] = await db.query(
+      'SELECT id, total_views FROM book_reads WHERE book_id = ? AND user_id = ?',
+      [bookId, userId]
+    );
+
+    if (existing.length > 0) {
+      // User sudah pernah baca - update total_views dan last_read_at
+      await db.query(
+        'UPDATE book_reads SET total_views = total_views + 1, last_read_at = NOW() WHERE id = ?',
+        [existing[0].id]
+      );
+      
+      // Update total_dibaca di books (semua views)
+      await db.query(
+        'UPDATE books SET total_dibaca = total_dibaca + 1 WHERE id = ?',
+        [bookId]
+      );
+    } else {
+      // User baru pertama kali baca - insert new record
+      await db.query(
+        'INSERT INTO book_reads (book_id, user_id, read_type) VALUES (?, ?, ?)',
+        [bookId, userId, readType]
+      );
+      
+      // Update total_dibaca dan unique_readers di books
+      await db.query(
+        'UPDATE books SET total_dibaca = total_dibaca + 1, unique_readers = unique_readers + 1 WHERE id = ?',
+        [bookId]
+      );
+    }
+  } catch (error) {
+    console.error('Error tracking book read:', error);
+    // Jangan throw error, biar preview tetap jalan
+  }
+}
 
 /**
  * @swagger
@@ -1146,6 +1267,543 @@ router.delete("/:id", authMiddleware, async (req, res) => {
     res.json({ message: "Buku berhasil dihapus" });
   } catch (error) {
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/books/{id}/preview:
+ *   get:
+ *     summary: Mobile - Get Book Preview (PDF/Text/Image)
+ *     description: |
+ *       Mendapatkan preview buku dalam 3 format:
+ *       1. PDF Preview - File PDF yang bisa dibuka di PDF viewer
+ *       2. Text Preview - Ekstrak teks dari halaman pertama (untuk quick read)
+ *       3. Image Preview - Cover image sebagai fallback
+ *       
+ *       **Tracking:**
+ *       - Jika user login: Track unique reader + total views per user
+ *       - Jika guest: Hanya increment total_dibaca
+ *     tags: [Mobile - Books]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID buku
+ *       - in: query
+ *         name: type
+ *         schema:
+ *           type: string
+ *           enum: [pdf, text, image]
+ *           default: pdf
+ *         description: Tipe preview yang diminta
+ *     responses:
+ *       200:
+ *         description: Preview data
+ *       404:
+ *         description: Buku tidak ditemukan atau preview tidak tersedia
+ */
+router.get("/:id/preview", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { type = 'pdf', lang = 'id' } = req.query;
+    
+    // DEBUG: Log parameter yang diterima
+    console.log('[DEBUG] Preview request - bookId:', id, 'type:', type, 'lang:', lang);
+
+    // Optional auth - extract user from token if available
+    let userId = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.substring(7);
+        const jwt = require('jsonwebtoken');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'ei-book-secret-key-2024');
+        userId = decoded.id;
+        req.user = decoded;
+      } catch (error) {
+        // Token invalid, continue as guest
+        userId = null;
+      }
+    }
+
+    // Get book data
+    const [books] = await db.query(
+      `SELECT id, judul, preview_pdf, cover_image, jumlah_halaman, deskripsi 
+       FROM books WHERE id = ?`,
+      [id]
+    );
+
+    if (books.length === 0) {
+      return res.status(404).json({ message: "Buku tidak ditemukan" });
+    }
+
+    const book = books[0];
+    const response = {
+      book_id: book.id,
+      book_title: book.judul,
+      preview_type: 'none',
+      preview_data: {}
+    };
+
+    // Type 1: PDF Preview
+    if (type === 'pdf' && book.preview_pdf) {
+      response.preview_type = 'pdf';
+      response.preview_data = {
+        pdf_url: `http://localhost:5000${book.preview_pdf}`,
+        num_pages: book.jumlah_halaman || 0,
+        file_path: book.preview_pdf
+      };
+      
+      // Track book read (unique user + total views)
+      if (req.user) {
+        await trackBookRead(id, req.user.id, 'pdf');
+      } else {
+        // Guest user - only increment total_dibaca
+        await db.query(
+          'UPDATE books SET total_dibaca = total_dibaca + 1 WHERE id = ?',
+          [id]
+        );
+      }
+      
+      return res.json(response);
+    }
+
+    // Type 2: Text Preview (ekstrak dari PDF per halaman asli)
+    if (type === 'text') {
+      response.preview_type = 'text';
+      
+      // Jika ada PDF, ekstrak per halaman
+      if (book.preview_pdf) {
+        try {
+          const pdfPath = `./uploads/previews/${book.preview_pdf.split('/').pop()}`;
+          if (fs.existsSync(pdfPath)) {
+            const dataBuffer = fs.readFileSync(pdfPath);
+            const PDFParser = require('pdf-parse');
+            
+            const pages = [];
+            let currentChapter = '';
+            
+            // Ekstrak teks per halaman menggunakan render callback
+            const options = {
+              pagerender: async function(pageData) {
+                const textContent = await pageData.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                
+                // Split menjadi paragraf
+                const paragraphs = pageText
+                  .split(/\n{2,}|\. {2,}/)
+                  .map(p => p.trim())
+                  .filter(p => p.length > 20); // Filter paragraf terlalu pendek
+                
+                if (paragraphs.length === 0) return;
+                
+                // Deteksi chapter dari paragraf pertama
+                const firstPara = paragraphs[0];
+                if (firstPara.match(/^(BAB|CHAPTER|BAGIAN|BAG\.|CH\.)\s*\d+/i)) {
+                  currentChapter = firstPara;
+                }
+                
+                pages.push({
+                  page: pageData.pageNumber,
+                  chapter_title: currentChapter || 'Pendahuluan',
+                  paragraphs: paragraphs
+                });
+              }
+            };
+            
+            await PDFParser(dataBuffer, options);
+            
+            // Limit 10 halaman untuk preview
+            let previewPages = pages.slice(0, 10);
+            
+            // Translate jika bahasa Inggris diminta
+            if (lang === 'en') {
+              console.log('[DEBUG] Translation condition met: lang === "en"');
+              console.log('[TRANSLATE] Starting translation for all pages...');
+              const startTime = Date.now();
+              
+              // Collect all texts to translate
+              const allTexts = [];
+              const textMap = []; // Track which text belongs to which page/paragraph
+              
+              for (let i = 0; i < previewPages.length; i++) {
+                const page = previewPages[i];
+                
+                // Add chapter title
+                if (page.chapter_title) {
+                  allTexts.push(page.chapter_title);
+                  textMap.push({ pageIndex: i, type: 'chapter' });
+                }
+                
+                // Add all paragraphs
+                for (let j = 0; j < page.paragraphs.length; j++) {
+                  allTexts.push(page.paragraphs[j]);
+                  textMap.push({ pageIndex: i, type: 'paragraph', paragraphIndex: j });
+                }
+              }
+              
+              console.log(`[TRANSLATE] Total texts to translate: ${allTexts.length}`);
+              
+              // Translate all texts in parallel batches
+              const translatedTexts = await translateBatch(allTexts, 'id', 'en', 5);
+              
+              console.log(`[TRANSLATE] Translation completed, mapping back to pages...`);
+              
+              // Map translated texts back to pages
+              for (let i = 0; i < translatedTexts.length; i++) {
+                const map = textMap[i];
+                const translated = translatedTexts[i];
+                
+                if (map.type === 'chapter') {
+                  previewPages[map.pageIndex].chapter_title = translated;
+                } else if (map.type === 'paragraph') {
+                  previewPages[map.pageIndex].paragraphs[map.paragraphIndex] = translated;
+                }
+              }
+              
+              const endTime = Date.now();
+              console.log(`[TRANSLATE] Completed in ${(endTime - startTime) / 1000}s`);
+            } else {
+              console.log('[DEBUG] Translation skipped: lang !== "en", lang value:', lang);
+            }
+            
+            response.preview_data = {
+              num_pages: previewPages.length,
+              pages: previewPages,
+              source: 'pdf',
+              language: lang,
+              total_pdf_pages: pages.length
+            };
+            
+            // Track book read
+            if (req.user) {
+              await trackBookRead(id, req.user.id, 'text');
+            } else {
+              await db.query(
+                'UPDATE books SET total_dibaca = total_dibaca + 1 WHERE id = ?',
+                [id]
+              );
+            }
+            
+            return res.json(response);
+          }
+        } catch (error) {
+          console.log('Error extracting PDF text:', error.message);
+          // Fallback ke metode sederhana
+          try {
+            const pdfPath = `./uploads/previews/${book.preview_pdf.split('/').pop()}`;
+            const dataBuffer = fs.readFileSync(pdfPath);
+            const pdfData = await pdfParse(dataBuffer);
+            
+            // Split text sederhana jika render callback gagal
+            const fullText = pdfData.text.trim();
+            const paragraphs = fullText.split(/\n\n+/).filter(p => p.trim().length > 20);
+            
+            const pages = [];
+            const paragraphsPerPage = 4;
+            let currentChapter = '';
+            
+            for (let i = 0; i < paragraphs.length; i += paragraphsPerPage) {
+              const pageParagraphs = paragraphs.slice(i, i + paragraphsPerPage);
+              
+              const firstPara = pageParagraphs[0];
+              if (firstPara.match(/^(BAB|CHAPTER|BAGIAN)\s+\d+/i)) {
+                currentChapter = firstPara;
+              }
+              
+              pages.push({
+                page: Math.floor(i / paragraphsPerPage) + 1,
+                chapter_title: currentChapter || 'Pendahuluan',
+                paragraphs: pageParagraphs.map(p => p.trim())
+              });
+              
+              if (pages.length >= 10) break;
+            }
+            
+            // Translate jika bahasa Inggris diminta
+            if (lang === 'en') {
+              console.log('[TRANSLATE] Translating all pages to English (fallback)...');
+              const startTime = Date.now();
+              
+              // Collect all texts
+              const allTexts = [];
+              const textMap = [];
+              
+              for (let i = 0; i < pages.length; i++) {
+                const page = pages[i];
+                
+                if (page.chapter_title) {
+                  allTexts.push(page.chapter_title);
+                  textMap.push({ pageIndex: i, type: 'chapter' });
+                }
+                
+                for (let j = 0; j < page.paragraphs.length; j++) {
+                  allTexts.push(page.paragraphs[j]);
+                  textMap.push({ pageIndex: i, type: 'paragraph', paragraphIndex: j });
+                }
+              }
+              
+              // Translate in parallel batches
+              const translatedTexts = await translateBatch(allTexts, 'id', 'en', 5);
+              
+              // Map back
+              for (let i = 0; i < translatedTexts.length; i++) {
+                const map = textMap[i];
+                const translated = translatedTexts[i];
+                
+                if (map.type === 'chapter') {
+                  pages[map.pageIndex].chapter_title = translated;
+                } else if (map.type === 'paragraph') {
+                  pages[map.pageIndex].paragraphs[map.paragraphIndex] = translated;
+                }
+              }
+              
+              const endTime = Date.now();
+              console.log(`[TRANSLATE] Completed in ${(endTime - startTime) / 1000}s`);
+            }
+            
+            response.preview_data = {
+              num_pages: pages.length,
+              pages: pages,
+              source: 'pdf_fallback',
+              language: lang,
+              total_pdf_pages: pdfData.numpages
+            };
+            
+            if (req.user) {
+              await trackBookRead(id, req.user.id, 'text');
+            } else {
+              await db.query(
+                'UPDATE books SET total_dibaca = total_dibaca + 1 WHERE id = ?',
+                [id]
+              );
+            }
+            
+            return res.json(response);
+          } catch (fallbackError) {
+            console.log('Fallback also failed:', fallbackError.message);
+          }
+        }
+      }
+      
+      // Fallback ke deskripsi
+      if (book.deskripsi) {
+        let paragraphs = book.deskripsi.split(/\n\n+/).filter(p => p.trim().length > 0);
+        let chapterTitle = lang === 'en' ? 'Description' : 'Deskripsi';
+        
+        // Translate deskripsi jika bahasa Inggris
+        if (lang === 'en') {
+          console.log('[TRANSLATE] Translating description...');
+          const translatedParagraphs = await translateBatch(paragraphs, 'id', 'en', 3);
+          paragraphs = translatedParagraphs;
+        }
+        
+        const pages = [{
+          page: 1,
+          chapter_title: chapterTitle,
+          paragraphs: paragraphs.map(p => p.trim())
+        }];
+        
+        response.preview_data = {
+          num_pages: 1,
+          pages: pages,
+          source: 'description',
+          language: lang
+        };
+        return res.json(response);
+      }
+      
+      return res.status(404).json({ 
+        message: "Preview teks tidak tersedia",
+        suggestion: "Gunakan type=image untuk melihat cover buku"
+      });
+    }
+
+    // Type 3: Image Preview (cover)
+    if (type === 'image' && book.cover_image) {
+      response.preview_type = 'image';
+      const coverUrl = book.cover_image.startsWith('http') ? book.cover_image : `http://localhost:5000${book.cover_image}`;
+      response.preview_data = {
+        image_url: coverUrl,
+        file_path: book.cover_image
+      };
+      return res.json(response);
+    }
+
+    // No preview available
+    return res.status(404).json({ 
+      message: "Preview tidak tersedia untuk buku ini",
+      available_types: [
+        book.preview_pdf ? 'pdf' : null,
+        book.deskripsi ? 'text' : null,
+        book.cover_image ? 'image' : null
+      ].filter(Boolean)
+    });
+
+  } catch (error) {
+    console.error('Preview error:', error);
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/books/{id}/related:
+ *   get:
+ *     summary: Mobile - Get Related Books (Buku Serupa)
+ *     description: Mendapatkan buku-buku yang serupa berdasarkan kategori dan genre
+ *     tags: [Mobile - Books]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID buku
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *         description: Jumlah buku yang ditampilkan
+ *     responses:
+ *       200:
+ *         description: Daftar buku serupa
+ *       404:
+ *         description: Buku tidak ditemukan
+ */
+router.get("/:id/related", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { limit = 10 } = req.query;
+
+    // Get current book data
+    const [currentBook] = await db.query(`
+      SELECT b.id, b.category_id, b.pengarang,
+        GROUP_CONCAT(DISTINCT bg.genre_id) as genre_ids
+      FROM books b
+      LEFT JOIN book_genres bg ON b.id = bg.book_id
+      WHERE b.id = ?
+      GROUP BY b.id
+    `, [id]);
+
+    if (currentBook.length === 0) {
+      return res.status(404).json({ message: "Buku tidak ditemukan" });
+    }
+
+    const book = currentBook[0];
+    const genreIds = book.genre_ids ? book.genre_ids.split(',') : [];
+
+    // Build query untuk cari buku serupa
+    let query = `
+      SELECT DISTINCT b.*, c.name as category_name,
+        GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as genre,
+        (
+          CASE WHEN b.category_id = ? THEN 3 ELSE 0 END +
+          CASE WHEN b.pengarang = ? THEN 2 ELSE 0 END +
+          CASE WHEN EXISTS (
+            SELECT 1 FROM book_genres bg2 
+            WHERE bg2.book_id = b.id 
+            AND bg2.genre_id IN (${genreIds.map(() => '?').join(',')})
+          ) THEN 1 ELSE 0 END
+        ) as relevance_score
+      FROM books b
+      LEFT JOIN categories c ON b.category_id = c.id
+      LEFT JOIN book_genres bg ON b.id = bg.book_id
+      LEFT JOIN genres g ON bg.genre_id = g.id
+      WHERE b.id != ? AND b.status = 'tersedia'
+      GROUP BY b.id
+      HAVING relevance_score > 0
+      ORDER BY relevance_score DESC, b.rating DESC, b.total_dipinjam DESC
+      LIMIT ?
+    `;
+
+    const params = [
+      book.category_id,
+      book.pengarang,
+      ...genreIds,
+      id,
+      parseInt(limit)
+    ];
+
+    const [relatedBooks] = await db.query(query, params);
+
+    res.json({
+      current_book_id: parseInt(id),
+      total: relatedBooks.length,
+      books: relatedBooks
+    });
+  } catch (error) {
+    console.error('Related books error:', error);
+    res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/books/{id}/readers:
+ *   get:
+ *     summary: Admin - Get Book Readers Statistics
+ *     tags: [Admin - Books]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Statistik pembaca buku
+ */
+router.get("/:id/readers", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Get book stats
+    const [book] = await db.query(
+      'SELECT judul, total_dibaca, unique_readers FROM books WHERE id = ?',
+      [id]
+    );
+
+    if (book.length === 0) {
+      return res.status(404).json({ message: 'Buku tidak ditemukan' });
+    }
+
+    // Get readers list
+    const [readers] = await db.query(`
+      SELECT 
+        br.user_id,
+        u.nama,
+        u.email,
+        br.read_type,
+        br.total_views,
+        br.first_read_at,
+        br.last_read_at
+      FROM book_reads br
+      JOIN users u ON br.user_id = u.id
+      WHERE br.book_id = ?
+      ORDER BY br.last_read_at DESC
+    `, [id]);
+
+    res.json({
+      book: book[0],
+      stats: {
+        total_views: book[0].total_dibaca,
+        unique_readers: book[0].unique_readers,
+        average_views_per_reader: book[0].unique_readers > 0 
+          ? (book[0].total_dibaca / book[0].unique_readers).toFixed(2) 
+          : 0
+      },
+      readers
+    });
+  } catch (error) {
+    console.error('Readers stats error:', error);
+    res.status(500).json({ message: 'Terjadi kesalahan', error: error.message });
   }
 });
 

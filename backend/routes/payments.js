@@ -398,6 +398,89 @@ router.get('/payment-history', authMiddleware, async (req, res) => {
   }
 });
 
+// GET /api/payments/transactions (alias untuk admin dashboard)
+router.get('/transactions', authMiddleware, async (req, res) => {
+  try {
+    const { payment_method, page = 1, limit = 100 } = req.query;
+    const offset = (page - 1) * limit;
+
+    if (req.user.role !== 'admin' && req.user.role !== 'petugas') {
+      return res.status(403).json({ error: 'Akses ditolak' });
+    }
+
+    let query = `
+      SELECT pt.*, 
+             u.nama as user_nama, u.photo_profile, a.nomor_anggota,
+             bk.judul as book_judul
+      FROM payment_transactions pt
+      JOIN users u ON pt.user_id = u.id
+      LEFT JOIN anggota a ON u.id = a.user_id
+      LEFT JOIN borrowings b ON pt.borrowing_id = b.id
+      LEFT JOIN books bk ON b.book_id = bk.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (payment_method) {
+      query += ' AND pt.payment_method = ?';
+      params.push(payment_method);
+    }
+
+    query += ' ORDER BY pt.created_at DESC LIMIT ? OFFSET ?';
+    params.push(parseInt(limit), offset);
+
+    const [transactions] = await db.query(query, params);
+    res.json({ transactions });
+  } catch (error) {
+    console.error('Get transactions error:', error);
+    res.status(500).json({ error: 'Gagal mengambil data transaksi' });
+  }
+});
+
+// GET /api/payments/report — laporan keuangan lengkap
+router.get('/report', async (req, res) => {
+  const { period = '30' } = req.query;
+  const p = parseInt(period) || 30;
+  try {
+    const [[stats]] = await db.query(`
+      SELECT
+        COALESCE(SUM(CASE WHEN b.denda > 0 THEN b.denda ELSE 0 END), 0) as totalDenda,
+        COALESCE(SUM(CASE WHEN b.denda > 0 AND b.denda_dibayar = 1 THEN b.denda ELSE 0 END), 0) as lunas,
+        COALESCE(SUM(CASE WHEN b.denda > 0 AND b.denda_dibayar = 0 THEN b.denda ELSE 0 END), 0) as pending,
+        COUNT(CASE WHEN b.denda > 0 THEN 1 END) as totalKasus
+      FROM borrowings b
+      WHERE b.tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL ? DAY)`, [p]);
+
+    const [byMethod] = await db.query(`
+      SELECT payment_method, SUM(amount) as total, COUNT(*) as count
+      FROM payment_transactions
+      WHERE payment_status = 'success' AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+      GROUP BY payment_method ORDER BY total DESC`, [p]);
+
+    const [trend] = await db.query(`
+      SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, SUM(amount) as total
+      FROM payment_transactions
+      WHERE payment_status = 'success' AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+      GROUP BY DATE(created_at) ORDER BY DATE(created_at)`, [p]);
+
+    const [recentRows] = await db.query(`
+      SELECT pt.id, pt.amount, pt.payment_method, pt.payment_type, pt.payment_status,
+             DATE_FORMAT(pt.created_at, '%d %b %Y') as tanggal,
+             u.nama as anggota, bk.judul
+      FROM payment_transactions pt
+      JOIN users u ON pt.user_id = u.id
+      LEFT JOIN borrowings b ON pt.borrowing_id = b.id
+      LEFT JOIN books bk ON b.book_id = bk.id
+      WHERE pt.created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+      ORDER BY pt.created_at DESC LIMIT 50`, [p]);
+
+    res.json({ stats, byMethod, trend, recentRows });
+  } catch (error) {
+    console.error('Payment report error:', error.message);
+    res.status(500).json({ error: 'Gagal mengambil laporan keuangan', detail: error.message });
+  }
+});
+
 // GET /api/payments/stats
 router.get('/stats', async (req, res) => {
   const { period = '30' } = req.query;

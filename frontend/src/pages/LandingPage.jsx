@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import logoAplikasi from "../assets/logoaplikasi.png";
 import logoSmk from "../assets/logosmk.png";
-import HeroCarousel from "../components/HeroCarousel";
+import { HeroCarousel } from "../components/common";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMapMarkerAlt, faPhone, faEnvelope, faClock } from '@fortawesome/free-solid-svg-icons';
 import { faFacebookF, faInstagram, faYoutube, faTwitter } from '@fortawesome/free-brands-svg-icons';

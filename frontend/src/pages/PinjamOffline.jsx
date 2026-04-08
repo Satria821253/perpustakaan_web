@@ -1,64 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useNavigate } from "react-router-dom";
-import { booksAPI, membersAPI, borrowingsAPI } from "../services/api";
+import { Avatar, Chip } from "../components/common";
+import { usePinjamOffline } from "../hooks/usePinjamOffline";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCheck, faSearch, faUsers, faBook, faChevronRight, faEnvelope, faPhone } from '@fortawesome/free-solid-svg-icons';
 
 const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d4","#ef4444","#16a34a"];
 const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
-
-function Avatar({ name, photo, size = 30 }) {
-  if (photo) {
-    return (
-      <img 
-        src={`http://localhost:5000${photo}`} 
-        alt={name}
-        style={{
-          width: size, 
-          height: size, 
-          borderRadius: "50%",
-          objectFit: "cover",
-          flexShrink: 0
-        }}
-      />
-    );
-  }
-  
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: "50%",
-      background: avatarColor(name),
-      display:"flex", alignItems:"center", justifyContent:"center",
-      color:"white", fontWeight:700, fontSize: size * 0.38,
-      flexShrink: 0
-    }}>
-      {initials(name)}
-    </div>
-  );
-}
-
-function Chip({ children, color }) {
-  const map = {
-    blue:   { bg:"#eff6ff",  text:"#2563eb" },
-    green:  { bg:"#f0fdf4",  text:"#16a34a" },
-    red:    { bg:"#fff1f2",  text:"#ef4444" },
-    amber:  { bg:"#fffbeb",  text:"#d97706" },
-    gray:   { bg:"#f3f4f6",  text:"#6b7280" },
-  };
-  const s = map[color] || map.gray;
-  return (
-    <span style={{
-      display:"inline-flex", alignItems:"center", gap:4,
-      padding:"3px 9px", borderRadius:6,
-      fontSize:11.5, fontWeight:500,
-      background: s.bg, color: s.text, whiteSpace:"nowrap"
-    }}>
-      {children}
-    </span>
-  );
-}
 
 function StepIndicator({ step, steps }) {
   return (
@@ -96,120 +46,15 @@ function StepIndicator({ step, steps }) {
 
 export default function PinjamOffline() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
-  const [anggota, setAnggota] = useState(null);
-  const [buku, setBuku] = useState(null);
-  const [books, setBooks] = useState([]);
-  const [searchAnggota, setSearchAnggota] = useState("");
-  const [searchBuku, setSearchBuku] = useState("");
-  const [selectedAnggota, setSelectedAnggota] = useState(null);
-  const [selectedBuku, setSelectedBuku] = useState(null);
-  const [durasi, setDurasi] = useState(14);
-  const [success, setSuccess] = useState(false);
   const [hoverItem, setHoverItem] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [borrowResult, setBorrowResult] = useState(null);
-
-  useEffect(() => {
-    fetchBooks();
-    fetchRecentMembers();
-  }, []);
-
-  useEffect(() => {
-    if (searchAnggota.length >= 2) {
-      searchMembers();
-    } else if (searchAnggota.length === 0) {
-      fetchRecentMembers();
-    }
-  }, [searchAnggota]);
-
-  const fetchRecentMembers = async () => {
-    try {
-      setLoading(true);
-      const data = await membersAPI.search(''); // Empty query returns recent members
-      setMembers(data.members || data || []);
-    } catch (err) {
-      console.error('Error fetching recent members:', err);
-      setMembers([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const searchMembers = async () => {
-    try {
-      setLoading(true);
-      console.log('Searching members with query:', searchAnggota);
-      const data = await membersAPI.search(searchAnggota);
-      console.log('Members API response:', data);
-      setMembers(data.members || data || []);
-      console.log('Members state updated:', data.members || data || []);
-    } catch (err) {
-      console.error('Error searching members:', err);
-      setMembers([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchBooks = async () => {
-    try {
-      const response = await booksAPI.getAll();
-      console.log("Books from API:", response);
-      console.log("First book cover:", response.books?.[0]?.cover_image);
-      setBooks(Array.isArray(response.books) ? response.books : []);
-    } catch (error) {
-      console.error("Error fetching books:", error);
-      setBooks([]);
-    }
-  };
-
-  const filteredAnggota = members.map(m => ({
-    id: m.nomor_anggota,
-    nama: m.nama,
-    email: m.email,
-    aktif: m.buku_dipinjam || 0,
-    maxPinjam: 3,
-    telp: m.no_telepon,
-    user_id: m.id,
-    status: m.status,
-    photo_profile: m.photo_profile
-  }));
-  
-  const filteredBuku = books.filter(b => {
-    const search = searchBuku.toLowerCase();
-    const judul = (b.judul || "").toLowerCase();
-    const pengarang = (b.pengarang || "").toLowerCase();
-    console.log("Filtering:", { search, judul, pengarang, match: judul.includes(search) || pengarang.includes(search) });
-    return judul.includes(search) || pengarang.includes(search);
-  });
-
-  const tglPinjam = "24 Feb 2026";
-  const tglKembali = durasi === 7 ? "3 Mar 2026" : durasi === 14 ? "10 Mar 2026" : "24 Mar 2026";
-
-  const handleBorrow = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const result = await borrowingsAPI.borrowOffline(anggota.user_id, buku.id);
-      setBorrowResult(result);
-      setSuccess(true);
-    } catch (err) {
-      setError(err.message);
-      alert(`Gagal memproses peminjaman: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const reset = () => {
-    setStep(1); setAnggota(null); setBuku(null);
-    setSelectedAnggota(null); setSelectedBuku(null);
-    setSearchAnggota(""); setSearchBuku("");
-    setDurasi(14); setSuccess(false); setBorrowResult(null);
-  };
+  const {
+    step, setStep, anggota, setAnggota, buku, setBuku,
+    searchAnggota, setSearchAnggota, searchBuku, setSearchBuku,
+    selectedAnggota, setSelectedAnggota, selectedBuku, setSelectedBuku,
+    loading, success, borrowResult,
+    filteredAnggota, filteredBuku,
+    handleBorrow, reset
+  } = usePinjamOffline();
 
   if (success) return (
     <DashboardLayout title="Peminjaman Offline">

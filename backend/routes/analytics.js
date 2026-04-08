@@ -100,48 +100,56 @@ router.get('/analytics', async (req, res) => {
     }
     const [monthlyTrend] = await connection.execute(trendQuery, trendParams);
 
+    // 4b. Rating trend
+    let ratingTrendQuery;
+    if (period === '90' || period === '365') {
+      ratingTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%b %Y') as label, ROUND(AVG(rating), 2) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(created_at), MONTH(created_at) ORDER BY YEAR(created_at), MONTH(created_at)`;
+    } else {
+      ratingTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, ROUND(AVG(rating), 2) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(created_at) ORDER BY DATE(created_at)`;
+    }
+    const [ratingTrend] = await connection.execute(ratingTrendQuery);
+
+    // 4c. Review count trend
+    let ulasanTrendQuery;
+    if (period === '90' || period === '365') {
+      ulasanTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%b %Y') as label, COUNT(*) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(created_at), MONTH(created_at) ORDER BY YEAR(created_at), MONTH(created_at)`;
+    } else {
+      ulasanTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, COUNT(*) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(created_at) ORDER BY DATE(created_at)`;
+    }
+    const [ulasanTrend] = await connection.execute(ulasanTrendQuery);
+
+    // 4d. Read trend
+    let bacaTrendQuery;
+    if (period === '90' || period === '365') {
+      bacaTrendQuery = `SELECT DATE_FORMAT(MIN(first_read_at), '%b %Y') as label, SUM(total_views) as total FROM book_reads WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(first_read_at), MONTH(first_read_at) ORDER BY YEAR(first_read_at), MONTH(first_read_at)`;
+    } else {
+      bacaTrendQuery = `SELECT DATE_FORMAT(MIN(first_read_at), '%d %b') as label, SUM(total_views) as total FROM book_reads WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(first_read_at) ORDER BY DATE(first_read_at)`;
+    }
+    const [bacaTrend] = await connection.execute(bacaTrendQuery);
+
     // 5. Category Distribution
     const [categoryDistribution] = await connection.execute(`
       SELECT 
-        kategori as name,
-        COUNT(*) as count
-      FROM books
-      WHERE kategori IS NOT NULL
-      GROUP BY kategori
+        c.name,
+        COUNT(b.id) as count
+      FROM categories c
+      JOIN books b ON b.category_id = c.id
+      WHERE c.is_active = 1
+      GROUP BY c.id, c.name
       ORDER BY count DESC
     `);
 
     // 6. Genre Distribution
-    const [genreDistribution] = await connection.execute(`
+    const [finalGenreDistribution] = await connection.execute(`
       SELECT 
-        genre,
-        COUNT(*) as count
-      FROM books
-      WHERE genre IS NOT NULL AND genre != ''
-      GROUP BY genre
+        g.name as genre,
+        COUNT(bg.book_id) as count
+      FROM genres g
+      JOIN book_genres bg ON bg.genre_id = g.id
+      WHERE g.is_active = 1
+      GROUP BY g.id, g.name
       ORDER BY count DESC
     `);
-
-    // Process genre distribution to split comma-separated genres
-    const processedGenres = {};
-    genreDistribution.forEach(row => {
-      if (row.genre) {
-        // Split by comma and trim whitespace
-        const genres = row.genre.split(',').map(g => g.trim()).filter(g => g.length > 0);
-        genres.forEach(genre => {
-          if (processedGenres[genre]) {
-            processedGenres[genre] += row.count;
-          } else {
-            processedGenres[genre] = row.count;
-          }
-        });
-      }
-    });
-
-    // Convert to array and sort by count
-    const finalGenreDistribution = Object.entries(processedGenres)
-      .map(([genre, count]) => ({ genre, count }))
-      .sort((a, b) => b.count - a.count);
 
     // Response
     res.json({
@@ -150,6 +158,9 @@ router.get('/analytics', async (req, res) => {
       mostPopular,
       mostRead,
       monthlyTrend,
+      ratingTrend,
+      ulasanTrend,
+      bacaTrend,
       categoryDistribution,
       genreDistribution: finalGenreDistribution
     });

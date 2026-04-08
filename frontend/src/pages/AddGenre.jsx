@@ -1,70 +1,11 @@
-import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { genresAPI } from "../services/api";
+import { useAddGenre } from "../hooks/useAddGenre";
 
 export default function AddGenre() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    color: '#3b82f6'
-  });
-  const [loading, setLoading] = useState(false);
-
-  const colorOptions = [
-    '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', 
-    '#ec4899', '#06b6d4', '#64748b', '#d97706', '#16a34a'
-  ];
-
-  useEffect(() => {
-    if (id) {
-      fetchGenre();
-    }
-  }, [id]);
-
-  const fetchGenre = async () => {
-    try {
-      setLoading(true);
-      const response = await genresAPI.getById(id);
-      setFormData({
-        name: response.data.name,
-        description: response.data.description || '',
-        color: response.data.color || '#3b82f6'
-      });
-    } catch (error) {
-      alert('Gagal memuat data genre');
-      navigate('/dashboard/genres');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    if (!formData.name.trim()) {
-      alert('Nama genre wajib diisi!');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      if (id) {
-        await genresAPI.update(id, formData);
-        alert(`✅ Genre "${formData.name}" berhasil diperbarui!`);
-      } else {
-        await genresAPI.create(formData);
-        alert(`✅ Genre "${formData.name}" berhasil ditambahkan!`);
-      }
-      navigate('/dashboard/genres');
-    } catch (error) {
-      alert(`Gagal ${id ? 'memperbarui' : 'menambahkan'} genre: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { formData, setFormData, loading, colorOptions, handleSubmit } = useAddGenre(id, navigate);
 
   return (
     <DashboardLayout title={id ? "Edit Genre" : "Tambah Genre"}>

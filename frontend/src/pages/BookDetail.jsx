@@ -1,32 +1,12 @@
-
-import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { useBookDetail } from "../hooks/useBookDetail";
 import { getGenreStyle } from "../utils/colorUtils";
 
 export default function BookDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [book, setBook] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const isPetugas = user.role === "petugas";
-
-  useEffect(() => {
-    const fetchBook = async () => {
-      try {
-        const response = await fetch(`http://localhost:5000/api/books/${id}`);
-        const data = await response.json();
-        setBook(data.book);
-      } catch (error) {
-        console.error('Error:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchBook();
-  }, [id]);
+  const { book, loading, isPetugas } = useBookDetail(id);
 
   if (loading) return <DashboardLayout title="Loading..."><div style={{ padding: "40px", textAlign: "center" }}>Memuat...</div></DashboardLayout>;
   if (!book) return <DashboardLayout title="Not Found"><div style={{ padding: "40px", textAlign: "center" }}>Buku tidak ditemukan</div></DashboardLayout>;

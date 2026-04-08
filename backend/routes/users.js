@@ -3,6 +3,50 @@ const router = express.Router();
 const db = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
 
+// GET /api/users/report — laporan pengguna
+router.get('/report', async (req, res) => {
+  const { period = '30' } = req.query;
+  const p = parseInt(period) || 30;
+  try {
+    const [[stats]] = await db.query(`
+      SELECT
+        (SELECT COUNT(*) FROM users WHERE role = 'anggota') as totalAnggota,
+        (SELECT COUNT(*) FROM anggota WHERE status = 'active') as aktif,
+        (SELECT COUNT(*) FROM anggota WHERE status != 'active') as nonAktif,
+        (SELECT COUNT(*) FROM users WHERE role = 'anggota' AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)) as baru
+    `, [p]);
+
+    const [trend] = await db.query(`
+      SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, COUNT(*) as total
+      FROM users WHERE role = 'anggota' AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+      GROUP BY DATE(created_at) ORDER BY DATE(created_at)`, [p]);
+
+    const [topBorrowers] = await db.query(`
+      SELECT u.nama, a.nomor_anggota, a.koin, a.status,
+             DATE_FORMAT(a.tanggal_daftar, '%d %b %Y') as tanggal_daftar,
+             COUNT(b.id) as total_pinjam
+      FROM users u
+      JOIN anggota a ON u.id = a.user_id
+      LEFT JOIN borrowings b ON a.id = b.anggota_id
+      GROUP BY u.id, u.nama, a.nomor_anggota, a.koin, a.status, a.tanggal_daftar
+      ORDER BY total_pinjam DESC LIMIT 10`);
+
+    const [recentMembers] = await db.query(`
+      SELECT u.nama, u.email, a.nomor_anggota, a.koin, a.status,
+             DATE_FORMAT(a.tanggal_daftar, '%d %b %Y') as tanggal_daftar,
+             (SELECT COUNT(*) FROM borrowings b WHERE b.anggota_id = a.id) as total_pinjam
+      FROM users u
+      JOIN anggota a ON u.id = a.user_id
+      WHERE u.created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+      ORDER BY a.tanggal_daftar DESC LIMIT 50`, [p]);
+
+    res.json({ stats, trend, topBorrowers, recentMembers });
+  } catch (error) {
+    console.error('User report error:', error.message);
+    res.status(500).json({ error: 'Gagal mengambil laporan pengguna', detail: error.message });
+  }
+});
+
 // ============================================
 // SEARCH ANGGOTA (untuk peminjaman offline)
 // ============================================
@@ -184,6 +228,38 @@ router.get('/members', authMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Get members error:', error);
     res.status(500).json({ error: 'Gagal mengambil data anggota' });
+  }
+});
+
+// ============================================
+// RESET KODE RESERVASI AKTIF (Admin/Petugas)
+// ============================================
+router.post('/members/:id/reset-reservation', authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params; // user_id
+
+    if (req.user.role !== 'petugas' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya petugas/admin yang bisa reset reservasi' });
+    }
+
+    const [user] = await db.query('SELECT id FROM users WHERE id = ?', [id]);
+    if (!user[0]) {
+      return res.status(404).json({ error: 'User tidak ditemukan' });
+    }
+
+    const [result] = await db.query(
+      'UPDATE reservation_codes SET status = "cancelled" WHERE user_id = ? AND status = "active"',
+      [id]
+    );
+
+    res.json({
+      message: 'Kode reservasi berhasil direset',
+      affected: result.affectedRows
+    });
+
+  } catch (error) {
+    console.error('Reset reservation error:', error);
+    res.status(500).json({ error: 'Gagal reset kode reservasi' });
   }
 });
 

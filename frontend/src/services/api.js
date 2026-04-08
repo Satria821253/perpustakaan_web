@@ -269,19 +269,24 @@ export const membersAPI = {
     return response.json();
   },
 
-  getAll: async () => {
-    const response = await fetch(`${API_URL}/users/members?limit=10`, {
+  getAll: async (params = {}) => {
+    const queryString = new URLSearchParams({ limit: 100, ...params }).toString();
+    const response = await fetch(`${API_URL}/users/members?${queryString}`, {
       headers: getAuthHeaders()
     });
     if (!response.ok) throw new Error('Failed to fetch members');
     return response.json();
-  },
+  }
+};
 
-  getDetail: async (id) => {
-    const response = await fetch(`${API_URL}/users/members/${id}`, {
+// Payments API
+export const paymentsAPI = {
+  getTransactions: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const response = await fetch(`${API_URL}/payments/transactions?${queryString}`, {
       headers: getAuthHeaders()
     });
-    if (!response.ok) throw new Error('Failed to fetch member detail');
+    if (!response.ok) throw new Error('Failed to fetch transactions');
     return response.json();
   }
 };
@@ -426,40 +431,3 @@ export const SORT_OPTIONS = {
   NEWEST: 'newest',        // Berdasarkan created_at (baru ditambahkan)
   RATING: 'rating'         // Berdasarkan rating
 };
-
-/* 
- * CARA PAKAI DI MOBILE:
- * 
- * 1. Lihat Semua Buku:
- *    booksAPI.getAll({ limit: 20, page: 1 })
- * 
- * 2. Buku Populer:
- *    booksAPI.getPopular({ limit: 10 })
- * 
- * 3. Baru Ditambahkan:
- *    booksAPI.getNewest({ limit: 10 })
- * 
- * 4. Filter by Kategori:
- *    booksAPI.getByCategory('novel', { limit: 20 })
- *    booksAPI.getByCategory('komik', { limit: 20 })
- * 
- * 5. Komik Populer:
- *    booksAPI.getByCategory('komik', { sort: 'popular', limit: 10 })
- * 
- * 6. Novel Populer:
- *    booksAPI.getByCategory('novel', { sort: 'popular', limit: 10 })
- * 
- * 7. Komik Lokal (custom filter di mobile):
- *    - Ambil semua komik: booksAPI.getByCategory('komik')
- *    - Filter di frontend berdasarkan pengarang lokal
- * 
- * 8. Edisi Terbaru/Sebelumnya:
- *    - Gunakan sort newest/oldest
- *    - Filter by tahun_terbit di frontend
- * 
- * 9. Search:
- *    booksAPI.getAll({ search: 'harry potter' })
- * 
- * 10. Kombinasi Apapun:
- *     booksAPI.getAll({ kategori: 'novel', sort: 'popular', search: 'harry', limit: 10 })
- */

@@ -178,11 +178,11 @@ export default function Reports() {
           <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
             <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", fontSize: "18px" }}>⭐</div>
             <div>
-              <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.avgRating ? analytics.stats.avgRating.toFixed(1) : '0.0'}</div>
+              <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.avgRating ? parseFloat(analytics.stats.avgRating).toFixed(1) : '0.0'}</div>
               <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Rating Rata-rata</div>
-              <div style={{ fontSize: "11.5px", fontWeight: 600, marginTop: "3px", color: (analytics.stats.avgRatingThisMonth || 0) > (analytics.stats.avgRating || 0) ? "#16a34a" : "#8b92a5" }}>
-                {(analytics.stats.avgRatingThisMonth || 0) > (analytics.stats.avgRating || 0) ? 
-                  `↑ +${((analytics.stats.avgRatingThisMonth || 0) - (analytics.stats.avgRating || 0)).toFixed(1)} bulan ini` :
+              <div style={{ fontSize: "11.5px", fontWeight: 600, marginTop: "3px", color: (parseFloat(analytics.stats.avgRatingThisMonth) || 0) > (parseFloat(analytics.stats.avgRating) || 0) ? "#16a34a" : "#8b92a5" }}>
+                {(parseFloat(analytics.stats.avgRatingThisMonth) || 0) > (parseFloat(analytics.stats.avgRating) || 0) ? 
+                  `↑ +${((parseFloat(analytics.stats.avgRatingThisMonth) || 0) - (parseFloat(analytics.stats.avgRating) || 0)).toFixed(1)} bulan ini` :
                   '→ Stabil bulan ini'
                 }
               </div>

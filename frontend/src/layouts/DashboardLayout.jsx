@@ -1,6 +1,4 @@
-import DashboardSidebar from "../components/DashboardSidebar";
-import DashboardSidebarPetugas from "../components/DashboardSidebarPetugas";
-import DashboardTopbar from "../components/DashboardTopbar";
+import { DashboardSidebar, DashboardSidebarPetugas, DashboardTopbar } from "../components/layout";
 
 export default function DashboardLayout({ title = "Dashboard", children }) {
   const user = JSON.parse(localStorage.getItem("user") || "{}");

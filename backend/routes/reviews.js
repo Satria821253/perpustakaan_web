@@ -77,7 +77,7 @@ router.post("/", authMiddleware, async (req, res) => {
       [book_id, req.user.id, rating, review]
     );
 
-    await db.query("UPDATE users SET points = points + 10 WHERE id = ?", [req.user.id]);
+    // TIDAK DAPAT KOIN - user bisa review berkali-kali
 
     // Kirim notifikasi ke admin
     const [book] = await db.query("SELECT judul FROM books WHERE id = ?", [book_id]);
@@ -102,7 +102,10 @@ router.post("/", authMiddleware, async (req, res) => {
       );
     }
 
-    res.status(201).json({ message: "Ulasan berhasil dikirim! +10 poin", id: result.insertId });
+    res.status(201).json({ 
+      message: "Ulasan berhasil dikirim", 
+      id: result.insertId
+    });
   } catch (error) {
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }

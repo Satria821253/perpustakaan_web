@@ -1,124 +1,13 @@
-import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import DashboardLayout from "../layouts/DashboardLayout";
+import { useAnalyticsBuku } from "../hooks/useAnalyticsBuku";
+import TrendChart from "../components/charts/TrendChart";
 
 export default function AnalyticsBuku() {
   const navigate = useNavigate();
-  const [period, setPeriod] = useState('30');
-  const [analytics, setAnalytics] = useState({
-    stats: { totalBooks: 0, newBooksThisPeriod: 0, borrowingsThisPeriod: 0, borrowingsPrevPeriod: 0, avgRating: 0, avgRatingThisPeriod: 0, criticalStock: 0, outOfStock: 0 },
-    topRated: [], mostPopular: [], mostRead: [], monthlyTrend: [], categoryDistribution: [], genreDistribution: []
-  });
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchAnalytics();
-  }, [period]);
-
-  const fetchAnalytics = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`http://localhost:5000/api/analytics/analytics?period=${period}`);
-      const data = await response.json();
-      setAnalytics({
-        stats: data.stats || { totalBooks: 0, newBooksThisPeriod: 0, borrowingsThisPeriod: 0, borrowingsPrevPeriod: 0, avgRating: 0, avgRatingThisPeriod: 0, criticalStock: 0, outOfStock: 0 },
-        topRated: data.topRated || [],
-        mostPopular: data.mostPopular || [],
-        mostRead: data.mostRead || [],
-        monthlyTrend: data.monthlyTrend || [],
-        categoryDistribution: data.categoryDistribution || [],
-        genreDistribution: data.genreDistribution || []
-      });
-    } catch (error) {
-      console.error('Error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    const date = new Date().toLocaleDateString('id-ID');
-    
-    // Title
-    doc.setFontSize(18);
-    doc.text('Laporan Analytics Buku', 14, 20);
-    doc.setFontSize(10);
-    doc.text(`Periode: ${period === '7' ? '7 Hari' : period === '30' ? '1 Bulan' : period === '90' ? '3 Bulan' : '1 Tahun'}`, 14, 27);
-    doc.text(`Tanggal: ${date}`, 14, 32);
-    
-    // Stats
-    doc.setFontSize(12);
-    doc.text('Statistik Umum', 14, 42);
-    doc.autoTable({
-      startY: 45,
-      head: [['Metrik', 'Nilai']],
-      body: [
-        ['Total Koleksi', analytics.stats.totalBooks],
-        ['Buku Baru Periode Ini', analytics.stats.newBooksThisPeriod],
-        ['Peminjaman Periode Ini', analytics.stats.borrowingsThisPeriod],
-        ['Rating Rata-rata', analytics.stats.avgRating ? analytics.stats.avgRating.toFixed(1) : '0.0'],
-        ['Stok Kritis', analytics.stats.criticalStock]
-      ]
-    });
-    
-    // Top Rated
-    if (analytics.topRated.length > 0) {
-      doc.text('Top 5 Buku Rating Tertinggi', 14, doc.lastAutoTable.finalY + 10);
-      doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 13,
-        head: [['No', 'Judul', 'Pengarang', 'Rating']],
-        body: analytics.topRated.slice(0, 5).map((book, i) => [
-          i + 1,
-          book.judul,
-          book.pengarang,
-          book.rating
-        ])
-      });
-    }
-    
-    // Most Popular
-    if (analytics.mostPopular.length > 0) {
-      doc.text('Top 5 Buku Terpopuler', 14, doc.lastAutoTable.finalY + 10);
-      doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 13,
-        head: [['No', 'Judul', 'Pengarang', 'Total Dipinjam']],
-        body: analytics.mostPopular.slice(0, 5).map((book, i) => [
-          i + 1,
-          book.judul,
-          book.pengarang,
-          book.total_dipinjam
-        ])
-      });
-    }
-    
-    // Category Distribution
-    if (analytics.categoryDistribution.length > 0) {
-      doc.addPage();
-      doc.text('Distribusi Kategori', 14, 20);
-      doc.autoTable({
-        startY: 23,
-        head: [['Kategori', 'Jumlah Buku']],
-        body: analytics.categoryDistribution.map(cat => [cat.name, cat.count])
-      });
-    }
-    
-    doc.save(`analytics-buku-${new Date().toISOString().split('T')[0]}.pdf`);
-  };
-
-  const exportExcel = () => {
-    const csvContent = "data:text/csv;charset=utf-8," + 
-      "Kategori,Jumlah\n" +
-      analytics.categoryDistribution.map(c => `${c.name},${c.count}`).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `analytics-buku-${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const { period, setPeriod, analytics, loading, exportPDF, exportExcel } = useAnalyticsBuku();
 
   const getInitials = (title) => title.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const getRankClass = (i) => i === 0 ? { color: '#d97706', fontWeight: 700 } : i === 1 ? { color: '#6b7280', fontWeight: 700 } : i === 2 ? { color: '#b45309', fontWeight: 700 } : { color: '#b0b7c3', fontWeight: 700 };
@@ -141,8 +30,6 @@ export default function AnalyticsBuku() {
       </DashboardLayout>
     );
   }
-
-  const maxTrend = Math.max(...analytics.monthlyTrend.map(m => m.total), 1);
 
   return (
     <DashboardLayout title="Analytics Buku">
@@ -216,10 +103,10 @@ export default function AnalyticsBuku() {
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", fontSize: "18px" }}>⭐</div>
           <div>
-            <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.avgRating ? analytics.stats.avgRating.toFixed(1) : '0.0'}</div>
+            <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.avgRating ? parseFloat(analytics.stats.avgRating).toFixed(1) : '0.0'}</div>
             <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Rating Rata-rata</div>
-            <div style={{ fontSize: "11.5px", fontWeight: 600, marginTop: "3px", color: (analytics.stats.avgRatingThisPeriod || 0) > (analytics.stats.avgRating || 0) ? "#16a34a" : "#8b92a5" }}>
-              {(analytics.stats.avgRatingThisPeriod || 0) > (analytics.stats.avgRating || 0) ? `↑ +${((analytics.stats.avgRatingThisPeriod || 0) - (analytics.stats.avgRating || 0)).toFixed(1)} periode ini` : '→ Stabil'}
+            <div style={{ fontSize: "11.5px", fontWeight: 600, marginTop: "3px", color: (parseFloat(analytics.stats.avgRatingThisPeriod) || 0) > (parseFloat(analytics.stats.avgRating) || 0) ? "#16a34a" : "#8b92a5" }}>
+              {(parseFloat(analytics.stats.avgRatingThisPeriod) || 0) > (parseFloat(analytics.stats.avgRating) || 0) ? `↑ +${((parseFloat(analytics.stats.avgRatingThisPeriod) || 0) - (parseFloat(analytics.stats.avgRating) || 0)).toFixed(1)} periode ini` : '→ Stabil'}
             </div>
           </div>
         </div>
@@ -254,29 +141,47 @@ export default function AnalyticsBuku() {
         </div>
       </div>
 
-      {/* Chart Tren */}
-      <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden", marginBottom: "16px" }}>
-        <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}>📈</div>
-          <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Tren Peminjaman</div>
+      {/* Chart Tren - 2x2 grid */}
+      <div style={{ fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.6px", color: "#b0b7c3", margin: "20px 0 12px", display: "flex", alignItems: "center", gap: "8px" }}>
+        Tren Aktivitas
+        <div style={{ flex: 1, height: "1px", background: "#e8eaed" }}></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
+        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
+          <div style={{ padding: "14px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "28px", height: "28px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", background: "#eff6ff" }}>📖</div>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#1a1d23" }}>Tren Peminjaman</div>
+          </div>
+          <div style={{ padding: "12px 16px 8px" }}>
+            <TrendChart data={analytics.monthlyTrend} color="#2563eb" height={180} label="peminjaman" />
+          </div>
         </div>
-        <div style={{ padding: "20px" }}>
-          {analytics.monthlyTrend.length === 0 ? (
-            <EmptyState icon="📊" title="Belum Ada Data Tren" subtitle="Data tren peminjaman akan muncul setelah ada aktivitas peminjaman" />
-          ) : (
-            <div style={{ display: "flex", alignItems: "flex-end", gap: "8px", height: "180px" }}>
-              {analytics.monthlyTrend.map((m, i) => {
-                const height = Math.round((m.total / maxTrend) * 160);
-                return (
-                  <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", height: "100%", justifyContent: "flex-end" }}>
-                    <div style={{ fontSize: "11px", fontWeight: 600, color: "#374151" }}>{m.total}</div>
-                    <div style={{ width: "100%", height: `${height}px`, background: "linear-gradient(180deg, #3b82f6, #2563eb)", borderRadius: "6px 6px 0 0", minHeight: "4px" }}></div>
-                    <div style={{ fontSize: "10px", color: "#b0b7c3", marginTop: "4px", textAlign: "center" }}>{m.label}</div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
+          <div style={{ padding: "14px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "28px", height: "28px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", background: "#fffbeb" }}>⭐</div>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#1a1d23" }}>Tren Rating Rata-rata</div>
+          </div>
+          <div style={{ padding: "12px 16px 8px" }}>
+            <TrendChart data={analytics.ratingTrend} color="#d97706" height={180} label="/ 5.0" />
+          </div>
+        </div>
+        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
+          <div style={{ padding: "14px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "28px", height: "28px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", background: "#f0fdf4" }}>💬</div>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#1a1d23" }}>Tren Ulasan Masuk</div>
+          </div>
+          <div style={{ padding: "12px 16px 8px" }}>
+            <TrendChart data={analytics.ulasanTrend} color="#16a34a" height={180} label="ulasan" />
+          </div>
+        </div>
+        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
+          <div style={{ padding: "14px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "28px", height: "28px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "13px", background: "#f5f3ff" }}>👁️</div>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#1a1d23" }}>Tren Buku Dibaca</div>
+          </div>
+          <div style={{ padding: "12px 16px 8px" }}>
+            <TrendChart data={analytics.bacaTrend} color="#8b5cf6" height={180} label="views" />
+          </div>
         </div>
       </div>
 

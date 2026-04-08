@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useRef, useLayoutEffect } from "react";
-import logoAplikasi from "../assets/logoaplikasi.png";
+import logoAplikasi from "../../assets/logoaplikasi.png";
 
 const NavItem = ({ to, icon, label, isActive, activeItemRef }) => {
   const itemIsActive = isActive(to);
@@ -118,7 +118,6 @@ export default function DashboardSidebar() {
       <div style={{ padding: "14px 10px 4px" }}>
         <div style={{ fontSize: "10px", textTransform: "uppercase", letterSpacing: "0.8px", color: "#b0b7c3", padding: "0 10px", marginBottom: "4px", fontWeight: 500 }}>Keuangan</div>
         <NavItem to="/dashboard/payments" icon='<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>' label="Pembayaran E-Wallet" isActive={isActive} activeItemRef={activeItemRef} />
-        <NavItem to="/dashboard/financial-reports" icon='<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' label="Laporan Keuangan" isActive={isActive} activeItemRef={activeItemRef} />
       </div>
 
       <div style={{ padding: "14px 10px 4px" }}>

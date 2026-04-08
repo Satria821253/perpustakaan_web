@@ -1,71 +1,11 @@
-import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { categoriesAPI } from "../services/api";
+import { useAddCategory } from "../hooks/useAddCategory";
 
 export default function AddCategory() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    color: '#3b82f6'
-  });
-  const [loading, setLoading] = useState(false);
-
-  const colorOptions = [
-    '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', 
-    '#ec4899', '#06b6d4', '#64748b', '#d97706', '#16a34a'
-  ];
-
-  const fetchCategory = async () => {
-    try {
-      setLoading(true);
-      const response = await categoriesAPI.getById(id);
-      setFormData({
-        name: response.data.name,
-        description: response.data.description || '',
-        color: response.data.color || '#3b82f6'
-      });
-    } catch {
-      alert('Gagal memuat data kategori');
-      navigate('/dashboard/categories');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (id) {
-      fetchCategory();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    if (!formData.name.trim()) {
-      alert('Nama kategori wajib diisi!');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      if (id) {
-        await categoriesAPI.update(id, formData);
-        alert(`✅ Kategori "${formData.name}" berhasil diperbarui!`);
-      } else {
-        await categoriesAPI.create(formData);
-        alert(`✅ Kategori "${formData.name}" berhasil ditambahkan!`);
-      }
-      navigate('/dashboard/categories');
-    } catch (error) {
-      alert(`Gagal ${id ? 'memperbarui' : 'menambahkan'} kategori: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { formData, setFormData, loading, colorOptions, handleSubmit } = useAddCategory(id, navigate);
 
   return (
     <DashboardLayout title={id ? "Edit Kategori" : "Tambah Kategori"}>

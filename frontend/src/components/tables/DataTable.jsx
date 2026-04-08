@@ -1,3 +1,5 @@
+import React from 'react';
+
 export default function DataTable({ headers, data, renderRow }) {
   return (
     <table className="data-table">
@@ -10,9 +12,9 @@ export default function DataTable({ headers, data, renderRow }) {
       </thead>
       <tbody>
         {data.map((item, i) => (
-          <tr key={i} className={i < data.length - 1 ? 'bordered' : ''}>
+          <React.Fragment key={i}>
             {renderRow(item, i)}
-          </tr>
+          </React.Fragment>
         ))}
       </tbody>
     </table>

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useNavigate } from "react-router-dom";
-import { borrowingsAPI } from "../services/api";
+import { Avatar, Chip } from "../components/common";
+import { useKembaliOffline } from "../hooks/useKembaliOffline";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCheck, faSearch, faBook } from '@fortawesome/free-solid-svg-icons';
 
@@ -18,23 +19,6 @@ document.head.appendChild(style);
 const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d4","#ef4444","#16a34a"];
 const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
-
-function Avatar({ name, photo, size = 30 }) {
-  if (photo) {
-    return <img src={`http://localhost:5000${photo}`} alt={name} style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />;
-  }
-  return (
-    <div style={{ width: size, height: size, borderRadius: "50%", background: avatarColor(name), display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontWeight:700, fontSize: size * 0.38, flexShrink: 0 }}>
-      {initials(name)}
-    </div>
-  );
-}
-
-function Chip({ children, color }) {
-  const map = { blue: { bg:"#eff6ff", text:"#2563eb" }, green: { bg:"#f0fdf4", text:"#16a34a" }, red: { bg:"#fff1f2", text:"#ef4444" }, amber: { bg:"#fffbeb", text:"#d97706" } };
-  const s = map[color] || map.blue;
-  return <span style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 9px", borderRadius:6, fontSize:11.5, fontWeight:500, background: s.bg, color: s.text }}>{children}</span>;
-}
 
 function StepIndicator({ step, steps }) {
   return (
@@ -61,55 +45,19 @@ function StepIndicator({ step, steps }) {
 export default function KembaliOffline() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
-  const [borrowings, setBorrowings] = useState([]);
   const [selectedBorrowing, setSelectedBorrowing] = useState(null);
   const [kondisiBuku, setKondisiBuku] = useState("baik");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [denda, setDenda] = useState(0);
-
-  useEffect(() => {
-    fetchBorrowings();
-  }, []);
-
-  const fetchBorrowings = async () => {
-    try {
-      const response = await borrowingsAPI.getAll({ status: "dipinjam", limit: 100 });
-      setBorrowings(response.borrowings || []);
-    } catch (error) {
-      console.error("Error:", error);
-    }
-  };
+  const { borrowings, loading, success, denda, handleReturn, reset: resetHook } = useKembaliOffline();
 
   const filteredBorrowings = borrowings.filter(b => {
     const s = search.toLowerCase();
     return b.user_nama.toLowerCase().includes(s) || b.book_judul.toLowerCase().includes(s) || b.nomor_anggota.toLowerCase().includes(s);
   });
 
-  const handleReturn = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      
-      const response = await fetch('http://localhost:5000/api/borrowings/return-offline', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ borrowing_id: selectedBorrowing.id, kondisi_buku: kondisiBuku })
-      });
-      
-      if (!response.ok) throw new Error('Failed to return book');
-      const data = await response.json();
-      setDenda(data.denda);
-      setSuccess(true);
-    } catch (error) {
-      alert(`Gagal: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleReturnClick = () => handleReturn(selectedBorrowing.id, kondisiBuku);
 
-
+  const reset = () => { resetHook(); setStep(1); setSelectedBorrowing(null); setKondisiBuku("baik"); setSearch(""); };
 
   if (success) return (
     <DashboardLayout title="Pengembalian Offline">
@@ -240,7 +188,7 @@ export default function KembaliOffline() {
               )}
               <div style={{ display:"flex", gap:10 }}>
                 <button onClick={() => setStep(2)} style={{ flex:1, padding:"12px", borderRadius:9, background:"#fff", border:"1px solid #e8eaed", color:"#6b7280", fontSize:14, cursor:"pointer" }}>Kembali</button>
-                <button onClick={handleReturn} disabled={loading} style={{ flex:1, padding:"12px", borderRadius:9, background: loading ? "#9ca3af" : "#16a34a", color:"white", border:"none", fontSize:14, fontWeight:600, cursor: loading ? "not-allowed" : "pointer" }}>
+                <button onClick={handleReturnClick} disabled={loading} style={{ flex:1, padding:"12px", borderRadius:9, background: loading ? "#9ca3af" : "#16a34a", color:"white", border:"none", fontSize:14, fontWeight:600, cursor: loading ? "not-allowed" : "pointer" }}>
                   {loading ? "Memproses..." : "✓ Konfirmasi"}
                 </button>
               </div>

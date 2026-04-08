@@ -1,6 +1,7 @@
 import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useNavigate } from "react-router-dom";
+import { usePinjamOnline } from "../hooks/usePinjamOnline";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck, faBook, faBookOpen, faHashtag,
@@ -141,47 +142,7 @@ function LeftPanel() {
 /* ─── MAIN ─── */
 export default function PinjamOnline() {
   const navigate = useNavigate();
-  const [code, setCode] = useState("");
-  const [verifyLoading, setVerifyLoading] = useState(false);
-  const [confirmLoading, setConfirmLoading] = useState(false);
-  const [reservation, setReservation] = useState(null);
-  const [success, setSuccess] = useState(false);
-  const [borrowResult, setBorrowResult] = useState(null);
-
-  const verify = async () => {
-    try {
-      setVerifyLoading(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/borrowings/verify-reservation", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      if (!res.ok) { const e = await res.json(); throw new Error(e.error || "Kode tidak valid"); }
-      const d = await res.json();
-      setReservation(d.reservation);
-    } catch (e) { alert(`Error: ${e.message}`); }
-    finally { setVerifyLoading(false); }
-  };
-
-  const confirm = async () => {
-    try {
-      setConfirmLoading(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/borrowings/confirm-reservation", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      if (!res.ok) { const e = await res.json(); throw new Error(e.error || "Gagal konfirmasi"); }
-      const d = await res.json();
-      setBorrowResult(d);
-      setSuccess(true);
-    } catch (e) { alert(`Gagal: ${e.message}`); }
-    finally { setConfirmLoading(false); }
-  };
-
-  const reset = () => { setCode(""); setReservation(null); setSuccess(false); setBorrowResult(null); };
+  const { code, setCode, verifyLoading, confirmLoading, reservation, success, borrowResult, verify, confirm, reset } = usePinjamOnline();
 
   /* ── Success screen ── */
   if (success) return (
@@ -294,6 +255,7 @@ export default function PinjamOnline() {
 
                   <InfoRow icon={faBook}         label="Judul Buku"      value={reservation.book_judul} />
                   <InfoRow icon={faHashtag}      label="Kode Reservasi"  value={reservation.code} />
+                  <InfoRow icon={faBookOpen}     label="Jumlah Stock"    value={`${reservation.quantity || 1} buku`} accent="#6366f1" />
                   <InfoRow icon={faClock}        label="Expired"         value={fmt(reservation.expires_at)} accent="#dc2626" />
 
                   <div style={{flex:1}} />
@@ -316,12 +278,13 @@ export default function PinjamOnline() {
                       {[
                         { label:"Anggota", value: reservation.user_nama },
                         { label:"Buku",    value: reservation.book_judul },
+                        { label:"Quantity", value: `${reservation.quantity || 1} stock` },
                         { label:"Kode",    value: reservation.code, mono: true },
                       ].map((r,i) => (
                         <div key={i} style={{display:"flex",flexDirection:"column",gap:2}}>
                           <span style={{fontSize:11,fontWeight:600,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.5}}>{r.label}</span>
                           <span style={{fontSize:13,fontWeight:600,color:"#0f172a",fontFamily: r.mono ? "'DM Mono',monospace" : undefined,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.value}</span>
-                          {i < 2 && <div style={{height:1,background:"#f1f5f9",marginTop:6}} />}
+                          {i < 3 && <div style={{height:1,background:"#f1f5f9",marginTop:6}} />}
                         </div>
                       ))}
                     </div>

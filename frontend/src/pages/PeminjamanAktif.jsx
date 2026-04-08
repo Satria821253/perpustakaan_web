@@ -1,104 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { borrowingsAPI } from "../services/api";
+import { Avatar, Chip } from "../components/common";
+import { usePeminjamanAktif } from "../hooks/usePeminjamanAktif";
 
 const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d4","#ef4444","#16a34a"];
 const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const API_URL = 'http://localhost:5000';
 
-function Avatar({ name, photo, size = 30 }) {
-  const [imageError, setImageError] = useState(false);
-  
-  if (photo && !imageError) {
-    const photoUrl = photo.startsWith('http') ? photo : `${API_URL}${photo}`;
-    return (
-      <img 
-        src={photoUrl} 
-        alt={name}
-        onError={() => setImageError(true)}
-        style={{
-          width: size, 
-          height: size, 
-          borderRadius: "50%",
-          objectFit: "cover",
-          flexShrink: 0
-        }}
-      />
-    );
-  }
-  
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: "50%",
-      background: avatarColor(name),
-      display:"flex", alignItems:"center", justifyContent:"center",
-      color:"white", fontWeight:700, fontSize: size * 0.38,
-      flexShrink: 0
-    }}>
-      {initials(name)}
-    </div>
-  );
-}
-
-function Chip({ children, color }) {
-  const map = {
-    blue:   { bg:"#eff6ff",  text:"#2563eb" },
-    green:  { bg:"#f0fdf4",  text:"#16a34a" },
-    red:    { bg:"#fff1f2",  text:"#ef4444" },
-    amber:  { bg:"#fffbeb",  text:"#d97706" },
-    gray:   { bg:"#f3f4f6",  text:"#6b7280" },
-  };
-  const s = map[color] || map.gray;
-  return (
-    <span style={{
-      display:"inline-flex", alignItems:"center", gap:4,
-      padding:"3px 9px", borderRadius:6,
-      fontSize:11.5, fontWeight:500,
-      background: s.bg, color: s.text, whiteSpace:"nowrap"
-    }}>
-      {children}
-    </span>
-  );
-}
-
 export default function PeminjamanAktif() {
-  const [borrowings, setBorrowings] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
-  const [deleteLoading, setDeleteLoading] = useState(null);
-
-  useEffect(() => {
-    fetchBorrowings();
-  }, []);
-
-  const fetchBorrowings = async () => {
-    try {
-      const response = await borrowingsAPI.getAll({ status: "dipinjam", limit: 100 });
-      setBorrowings(response.borrowings || []);
-    } catch (error) {
-      console.error("Error:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = async (id, e) => {
-    e.stopPropagation();
-    if (!confirm('Yakin ingin menghapus peminjaman ini? Stok buku akan dikembalikan.')) return;
-    
-    setDeleteLoading(id);
-    try {
-      await borrowingsAPI.delete(id);
-      await fetchBorrowings(); // Refresh data
-      alert('Peminjaman berhasil dihapus');
-    } catch (error) {
-      console.error('Error:', error);
-      alert(error.message || 'Gagal menghapus peminjaman');
-    } finally {
-      setDeleteLoading(null);
-    }
-  };
+  const { borrowings, loading, deleteLoading, handleDelete } = usePeminjamanAktif();
 
   const filteredBorrowings = borrowings.filter(b => {
     if (filter === "all") return true;

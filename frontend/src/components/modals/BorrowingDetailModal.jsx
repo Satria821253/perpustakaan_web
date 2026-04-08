@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import api from "../api/axios";
-import Badge from "./Badge";
-import "../styles/modal.css";
+import api from "../../services/axios";
+import { Badge } from "../common";
+import "../../styles/modal.css";
 
 export default function BorrowingDetailModal({ borrowingId, onClose }) {
   const [data, setData] = useState(null);

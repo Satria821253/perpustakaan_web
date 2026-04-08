@@ -1,0 +1,110 @@
+:root {
+  /* Colors - Primary */
+  --color-primary: #2563eb;
+  --color-primary-light: #3b82f6;
+  --color-primary-dark: #1d4ed8;
+  --color-primary-bg: #eff6ff;
+  --color-primary-border: #bfdbfe;
+
+  /* Colors - Success */
+  --color-success: #16a34a;
+  --color-success-light: #22c55e;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
+
+  /* Colors - Warning */
+  --color-warning: #d97706;
+  --color-warning-light: #f59e0b;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  /* Colors - Danger */
+  --color-danger: #ef4444;
+  --color-danger-light: #f87171;
+  --color-danger-bg: #fff1f2;
+  --color-danger-border: #fecdd3;
+
+  /* Colors - Info */
+  --color-info: #06b6d4;
+  --color-info-bg: #ecfeff;
+  
+  /* Colors - Purple */
+  --color-purple: #7c3aed;
+  --color-purple-light: #8b5cf6;
+  --color-purple-bg: #f5f3ff;
+
+  /* Colors - Pink */
+  --color-pink: #be185d;
+  --color-pink-bg: #fdf2f8;
+
+  /* Colors - Neutral */
+  --color-text-primary: #1a1d23;
+  --color-text-secondary: #6b7280;
+  --color-text-tertiary: #8b92a5;
+  --color-text-muted: #b0b7c3;
+  --color-text-disabled: #d1d5db;
+
+  /* Colors - Background */
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f9fafb;
+  --color-bg-tertiary: #f3f4f6;
+  --color-bg-hover: #f9fafb;
+
+  /* Colors - Border */
+  --color-border-primary: #e8eaed;
+  --color-border-secondary: #f3f4f6;
+  --color-border-tertiary: #f9fafb;
+
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;
+  --spacing-4xl: 40px;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-full: 9999px;
+
+  /* Font Sizes */
+  --font-xs: 10px;
+  --font-sm: 11px;
+  --font-base: 12px;
+  --font-md: 13px;
+  --font-lg: 14px;
+  --font-xl: 16px;
+  --font-2xl: 18px;
+  --font-3xl: 20px;
+  --font-4xl: 24px;
+
+  /* Font Weights */
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+
+  /* Transitions */
+  --transition-fast: 0.12s;
+  --transition-base: 0.2s;
+  --transition-slow: 0.3s;
+
+  /* Z-Index */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal: 1000;
+  --z-tooltip: 2000;
+}

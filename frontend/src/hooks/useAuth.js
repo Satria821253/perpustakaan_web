@@ -12,6 +12,7 @@ export function useAuth() {
       navigate("/login");
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(JSON.parse(userData));
     setLoading(false);
   }, [navigate]);

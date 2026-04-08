@@ -434,7 +434,11 @@ router.post("/login-web", async (req, res) => {
 router.get("/me", authMiddleware, async (req, res) => {
   try {
     const [users] = await db.query(
-      "SELECT id, email, nama, no_telepon, nomor_anggota, photo_profile, role, koin, status FROM users WHERE id = ?",
+      `SELECT u.id, u.email, u.nama, u.photo_profile, u.role, u.status,
+              a.nomor_anggota, a.no_telepon, COALESCE(a.koin, 0) as koin
+       FROM users u
+       LEFT JOIN anggota a ON u.id = a.user_id
+       WHERE u.id = ?`,
       [req.user.id]
     );
 
@@ -557,9 +561,9 @@ router.get("/profile-complete", authMiddleware, async (req, res) => {
       );
       stats.total_buku_dipinjam = totalBorrowed[0].total;
 
-      // Buku sedang dipinjam
+      // Buku sedang dipinjam (total stock, bukan jumlah transaksi)
       const [activeBorrowed] = await db.query(
-        "SELECT COUNT(*) as total FROM borrowings WHERE anggota_id = ? AND status = 'dipinjam'",
+        "SELECT COALESCE(SUM(quantity), 0) as total FROM borrowings WHERE anggota_id = ? AND status = 'dipinjam'",
         [anggota_id]
       );
       stats.buku_sedang_dipinjam = activeBorrowed[0].total;
@@ -581,7 +585,7 @@ router.get("/profile-complete", authMiddleware, async (req, res) => {
 
     // 3. Get active borrowings (max 5)
     const [activeBorrowings] = await db.query(
-      `SELECT b.id, b.book_id, b.tanggal_pinjam, b.tanggal_kembali, b.status, b.denda, b.denda_dibayar,
+      `SELECT b.id, b.book_id, b.tanggal_pinjam, b.tanggal_kembali, b.status, b.denda, b.denda_dibayar, b.jumlah_perpanjangan,
               bk.judul as book_judul, bk.cover_image, bk.rating, bk.total_rating, bk.total_dipinjam as book_total_dipinjam,
               DATEDIFF(b.tanggal_kembali, CURDATE()) as hari_tersisa
        FROM borrowings b
@@ -619,7 +623,13 @@ router.get("/profile-complete", authMiddleware, async (req, res) => {
       is_completed: false
     };
 
-    // 5. Build response
+    // 5. Get max_pinjam setting
+    const [maxPinjamSetting] = await db.query(
+      "SELECT setting_value FROM settings WHERE setting_key = 'max_pinjam_per_user'"
+    );
+    const maxPinjam = parseInt(maxPinjamSetting[0]?.setting_value || 5);
+
+    // 6. Build response
     res.json({
       user: {
         id: userData.id,
@@ -636,6 +646,7 @@ router.get("/profile-complete", authMiddleware, async (req, res) => {
         saldo: userData.koin || 0
       },
       stats,
+      max_pinjam: maxPinjam,
       active_borrowings: activeBorrowings,
       challenge_progress: challengeProgress
     });
@@ -773,13 +784,29 @@ router.put("/update-profile", authMiddleware, async (req, res) => {
 
     values.push(req.user.id);
 
-    await db.query(
-      `UPDATE users SET ${updates.join(", ")} WHERE id = ?`,
-      values
-    );
+    // Update users table
+    const userUpdates = [];
+    const userValues = [];
+    if (nama) {
+      userUpdates.push("nama = ?");
+      userValues.push(nama);
+    }
+    if (userUpdates.length > 0) {
+      userValues.push(req.user.id);
+      await db.query(`UPDATE users SET ${userUpdates.join(", ")} WHERE id = ?`, userValues);
+    }
+
+    // Update anggota table
+    if (no_telepon) {
+      await db.query("UPDATE anggota SET no_telepon = ? WHERE user_id = ?", [no_telepon, req.user.id]);
+    }
 
     const [users] = await db.query(
-      "SELECT id, email, nama, no_telepon, nomor_anggota, photo_profile, role, koin FROM users WHERE id = ?",
+      `SELECT u.id, u.email, u.nama, u.photo_profile, u.role,
+              a.nomor_anggota, a.no_telepon, COALESCE(a.koin, 0) as koin
+       FROM users u
+       LEFT JOIN anggota a ON u.id = a.user_id
+       WHERE u.id = ?`,
       [req.user.id]
     );
 
@@ -858,6 +885,77 @@ router.put("/change-password", authMiddleware, async (req, res) => {
     res.json({ message: "Password berhasil diubah" });
   } catch (error) {
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
+  }
+});
+
+// ============================================
+// STAFF MANAGEMENT (Admin)
+// ============================================
+router.get('/staff', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const [staff] = await db.query(
+      "SELECT id, nama, email, no_telepon, photo_profile, status, created_at FROM users WHERE role = 'petugas' ORDER BY created_at DESC"
+    );
+    res.json({ staff });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal mengambil data petugas' });
+  }
+});
+
+router.post('/register-staff', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const { nama, email, password, no_telepon } = req.body;
+    if (!nama || !email || !password) return res.status(400).json({ error: 'nama, email, password wajib diisi' });
+    const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+    if (existing.length > 0) return res.status(400).json({ error: 'Email sudah terdaftar' });
+    const hashed = await bcrypt.hash(password, 10);
+    await db.query("INSERT INTO users (nama, email, password, no_telepon, role, status) VALUES (?, ?, ?, ?, 'petugas', 'active')", [nama, email, hashed, no_telepon || null]);
+    res.json({ message: 'Petugas berhasil ditambahkan' });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal menambahkan petugas' });
+  }
+});
+
+router.put('/staff/:id', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const { nama, email, password, no_telepon } = req.body;
+    const updates = [];
+    const values = [];
+    if (nama) { updates.push('nama = ?'); values.push(nama); }
+    if (email) { updates.push('email = ?'); values.push(email); }
+    if (no_telepon !== undefined) { updates.push('no_telepon = ?'); values.push(no_telepon); }
+    if (password) { updates.push('password = ?'); values.push(await bcrypt.hash(password, 10)); }
+    if (!updates.length) return res.status(400).json({ error: 'Tidak ada data yang diupdate' });
+    values.push(req.params.id);
+    await db.query(`UPDATE users SET ${updates.join(', ')} WHERE id = ? AND role = 'petugas'`, values);
+    res.json({ message: 'Petugas berhasil diupdate' });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal update petugas' });
+  }
+});
+
+router.put('/staff/:id/status', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const { status } = req.body;
+    if (!['active', 'inactive'].includes(status)) return res.status(400).json({ error: 'Status tidak valid' });
+    await db.query("UPDATE users SET status = ? WHERE id = ? AND role = 'petugas'", [status, req.params.id]);
+    res.json({ message: 'Status berhasil diupdate' });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal update status' });
+  }
+});
+
+router.delete('/staff/:id', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    await db.query("DELETE FROM users WHERE id = ? AND role = 'petugas'", [req.params.id]);
+    res.json({ message: 'Petugas berhasil dihapus' });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal menghapus petugas' });
   }
 });
 

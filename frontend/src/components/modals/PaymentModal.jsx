@@ -1,6 +1,6 @@
 import { useState } from "react";
-import api from "../api/axios";
-import "../styles/modal.css";
+import api from "../../services/axios";
+import "../../styles/modal.css";
 
 export default function PaymentModal({ borrowing, onClose, onSuccess }) {
   const [paymentMethod, setPaymentMethod] = useState("koin");

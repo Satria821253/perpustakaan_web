@@ -55,7 +55,13 @@ async function checkDueDateReminders() {
         b.fcm_token,
         title,
         message,
-        { type: 'due_date', borrowing_id: String(b.id), hari_tersisa: String(b.hari_tersisa) }
+        {
+          type: 'reminder_due_soon',
+          borrowing_id: String(b.id),
+          book_title: b.judul,
+          days_remaining: String(b.hari_tersisa),
+          due_date: new Date(b.tanggal_kembali).toISOString().split('T')[0]
+        }
       );
 
       console.log(`[CRON] Notifikasi terkirim ke user ${b.user_id} - ${b.judul} (${b.hari_tersisa} hari)`);
@@ -103,7 +109,13 @@ async function checkDueDateReminders() {
         b.fcm_token,
         title,
         message,
-        { type: 'overdue', borrowing_id: String(b.id), total_denda: String(totalDenda) }
+        {
+          type: 'alert_overdue',
+          borrowing_id: String(b.id),
+          book_title: b.judul,
+          days_overdue: String(b.hari_terlambat),
+          fine_amount: String(totalDenda)
+        }
       );
 
       console.log(`[CRON] Notifikasi denda terkirim ke user ${b.user_id} - ${b.judul}`);

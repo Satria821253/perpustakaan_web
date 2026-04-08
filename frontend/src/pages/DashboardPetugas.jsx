@@ -1,248 +1,16 @@
-import { useState, useEffect } from "react";
-import DashboardSidebarPetugas from "../components/DashboardSidebarPetugas";
-import DashboardTopbar from "../components/DashboardTopbar";
+import { DashboardSidebarPetugas, DashboardTopbar } from "../components/layout";
+import { Avatar, Chip } from "../components/common";
+import { StatCardPetugas, AlertBanner, QuickActionButton } from "../components/dashboard";
 import { useNavigate } from "react-router-dom";
+import { useDashboardPetugas } from "../hooks/useDashboardPetugas";
 import "../styles/dashboard.css";
-
-const AVATAR_COLORS = ["#3b82f6","#10b981","#8b5cf6","#ec4899","#f59e0b","#06b6d4","#ef4444","#16a34a"];
-const avatarColor = (name) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
-const initials = (name) => name.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
-
-function Avatar({ name, photo, size = 30 }) {
-  if (photo) {
-    return (
-      <div style={{
-        width: size, height: size, borderRadius: "50%",
-        overflow: "hidden",
-        flexShrink: 0,
-        border: "2px solid #e8eaed"
-      }}>
-        <img 
-          src={photo.startsWith('http') ? photo : `http://localhost:5000${photo}`} 
-          alt={name}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-          onError={(e) => {
-            // Fallback to initials if image fails to load
-            e.target.style.display = 'none';
-            e.target.parentElement.innerHTML = `<div style="width:100%;height:100%;background:${avatarColor(name)};display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:${size * 0.38}px">${initials(name)}</div>`;
-          }}
-        />
-      </div>
-    );
-  }
-  
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: "50%",
-      background: avatarColor(name),
-      display:"flex", alignItems:"center", justifyContent:"center",
-      color:"white", fontWeight:700, fontSize: size * 0.38,
-      flexShrink: 0
-    }}>
-      {initials(name)}
-    </div>
-  );
-}
-
-function Chip({ children, color }) {
-  const map = {
-    blue:   { bg:"#eff6ff",  text:"#2563eb" },
-    green:  { bg:"#f0fdf4",  text:"#16a34a" },
-    red:    { bg:"#fff1f2",  text:"#ef4444" },
-    amber:  { bg:"#fffbeb",  text:"#d97706" },
-    purple: { bg:"#f5f3ff",  text:"#7c3aed" },
-    pink:   { bg:"#fdf2f8",  text:"#be185d" },
-    gray:   { bg:"#f3f4f6",  text:"#6b7280" },
-  };
-  const s = map[color] || map.gray;
-  return (
-    <span style={{
-      display:"inline-flex", alignItems:"center", gap:4,
-      padding:"3px 9px", borderRadius:6,
-      fontSize:11.5, fontWeight:500,
-      background: s.bg, color: s.text, whiteSpace:"nowrap"
-    }}>
-      {children}
-    </span>
-  );
-}
-
-function StatCard({ icon, label, value, trend, trendType = "up" }) {
-  const trendColor = trendType === "up" ? "#16a34a" : trendType === "warn" ? "#d97706" : "#ef4444";
-  return (
-    <div style={{
-      background:"#fff", border:"1px solid #e8eaed", borderRadius:10,
-      padding:"16px", display:"flex", alignItems:"center", gap:12
-    }}>
-      <div style={{
-        width:42, height:42, borderRadius:11,
-        background: icon.bg,
-        display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0
-      }}>
-        {icon.svg}
-      </div>
-      <div>
-        <div style={{ fontSize:24, fontWeight:700, color:"#1a1d23", letterSpacing:-0.5, lineHeight:1 }}>{value}</div>
-        <div style={{ fontSize:12, color:"#8b92a5", marginTop:3 }}>{label}</div>
-        <div style={{ fontSize:11.5, color: trendColor, marginTop:4, fontWeight:500 }}>{trend}</div>
-      </div>
-    </div>
-  );
-}
 
 export default function DashboardPetugas() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(null);
-  const [stats, setStats] = useState({
-    peminjamanHariIni: 0,
-    pengembalianHariIni: 0,
-    peminjamanAktif: 0,
-    mendekatiJatuhTempo: 0,
-    dendaBelumLunas: 0,
-    totalDenda: 0
-  });
-  const [recentTransactions, setRecentTransactions] = useState([]);
-  const [requestPerpanjangan, setRequestPerpanjangan] = useState([]);
-  const [dendaAktif, setDendaAktif] = useState([]);
-  const [availableBooks, setAvailableBooks] = useState(0);
-
-  useEffect(() => {
-    const userData = JSON.parse(localStorage.getItem("user"));
-    setUser(userData);
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/dashboard/petugas', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) throw new Error('Failed to fetch dashboard data');
-      
-      const data = await response.json();
-      
-      setStats({
-        peminjamanHariIni: data.stats.peminjamanHariIni,
-        selisihPeminjaman: data.stats.selisihPeminjaman,
-        pengembalianHariIni: data.stats.pengembalianHariIni,
-        selisihPengembalian: data.stats.selisihPengembalian,
-        peminjamanAktif: data.stats.peminjamanAktif,
-        mendekatiJatuhTempo: data.stats.mendekatiJatuhTempo,
-        dendaBelumLunas: data.stats.dendaBelumLunas.kasus,
-        totalDenda: data.stats.dendaBelumLunas.total
-      });
-      
-      // Format transaksi
-      const formattedTransactions = data.transaksiHariIni.map(t => ({
-        id: t.id || 1,
-        idPeminjaman: t.nomor_anggota,
-        waktu: new Date(t.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-        nama: t.user_nama,
-        photo: t.photo_profile,
-        buku: t.book_judul,
-        kanal: t.kanal,
-        tipe: t.status === 'dipinjam' ? 'pinjam' : 'kembali',
-        petugas: t.petugas_nama || 'System',
-        denda: t.denda || null
-      }));
-      
-      setRecentTransactions(formattedTransactions);
-      
-      // Format request perpanjangan
-      const formattedRequests = data.requestPerpanjangan.map(r => ({
-        id: r.id,
-        borrowingId: r.borrowing_id,
-        nama: r.user_nama,
-        photo: r.photo_profile,
-        idAnggota: r.nomor_anggota,
-        buku: r.book_judul,
-        tglPinjam: new Date(r.tanggal_pinjam).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-        jatuhTempo: new Date(r.tanggal_kembali).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-        jatuhTempoBaru: new Date(new Date(r.tanggal_kembali).getTime() + (r.durasi_hari || 7)*24*60*60*1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-        perpanjangan: `${r.perpanjangan_count}/3`,
-        waktu: new Date(r.request_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-        hasDenda: r.denda > 0 && !r.denda_dibayar,
-        status: r.status,
-        durasiHari: r.durasi_hari || 7
-      }));
-      
-      setRequestPerpanjangan(formattedRequests);
-      
-      // Format denda aktif
-      const formattedDenda = data.dendaAktif.map(d => ({
-        id: d.nomor_anggota,
-        nama: d.user_nama,
-        photo: d.photo_profile,
-        buku: d.book_judul,
-        tipe: 'terlambat',
-        hari: d.hari_terlambat,
-        amount: d.denda
-      }));
-      
-      setDendaAktif(formattedDenda);
-      
-      // Fetch available books
-      const booksRes = await fetch('http://localhost:5000/api/books?limit=1000', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      if (booksRes.ok) {
-        const booksData = await booksRes.json();
-        const available = booksData.books.filter(b => b.stok > 0).length;
-        setAvailableBooks(available);
-      }
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      // Fallback ke data dummy
-      setStats({
-        peminjamanHariIni: 1,
-        pengembalianHariIni: 0,
-        peminjamanAktif: 1,
-        mendekatiJatuhTempo: 0,
-        dendaBelumLunas: 0,
-        totalDenda: 0
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const statsData = [
-    {
-      icon: { bg:"#eff6ff", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg> },
-      label:"Peminjaman Hari Ini", 
-      value:stats.peminjamanHariIni, 
-      trend: stats.selisihPeminjaman >= 0 ? `↑ +${stats.selisihPeminjaman} dari kemarin` : `↓ ${stats.selisihPeminjaman} dari kemarin`,
-      trendType: stats.selisihPeminjaman >= 0 ? "up" : "danger"
-    },
-    {
-      icon: { bg:"#f0fdf4", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg> },
-      label:"Pengembalian Hari Ini", 
-      value:stats.pengembalianHariIni, 
-      trend: stats.selisihPengembalian >= 0 ? `↑ +${stats.selisihPengembalian} dari kemarin` : `↓ ${stats.selisihPengembalian} dari kemarin`,
-      trendType: stats.selisihPengembalian >= 0 ? "up" : "danger"
-    },
-    {
-      icon: { bg:"#fffbeb", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> },
-      label:"Peminjaman Aktif", 
-      value:stats.peminjamanAktif, 
-      trend:`${stats.mendekatiJatuhTempo} mendekati jatuh tempo`, 
-      trendType:"warn"
-    },
-    {
-      icon: { bg:"#fff1f2", svg: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> },
-      label:"Denda Aktif", 
-      value:dendaAktif.length, 
-      trend:dendaAktif.length > 0 ? `Rp ${dendaAktif.reduce((sum, d) => sum + d.amount, 0).toLocaleString('id')} tertunggak` : 'Tidak ada denda', 
-      trendType:dendaAktif.length > 0 ? "danger" : "up"
-    },
-  ];
+  const {
+    loading, user, stats, recentTransactions, requestPerpanjangan,
+    dendaAktif, availableBooks, statsData
+  } = useDashboardPetugas();
 
   if (loading) {
     return (
@@ -276,45 +44,19 @@ export default function DashboardPetugas() {
           {/* Alert Banner - Dinamis dari data denda aktif */}
           {dendaAktif.length > 0 && (
             <div style={{ marginBottom: 20 }}>
-              <div style={{ background: "#fff1f2", border: "1px solid #fecdd3", borderRadius: 8, padding: "12px 14px" }}>
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#ef4444", flexShrink: 0, marginTop: 5 }} />
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d23" }}>
-                        {dendaAktif[0].nama} — {dendaAktif[0].tipe === 'hilang' ? 'buku hilang' : `terlambat ${dendaAktif[0].hari} hari`}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: "#8b92a5", marginTop: 2 }}>
-                        {dendaAktif[0].buku} · Denda Rp {dendaAktif[0].amount.toLocaleString('id')}
-                      </div>
-                    </div>
-                  </div>
-                  <button 
-                    onClick={() => navigate('/dashboard/petugas/denda')}
-                    style={{ 
-                      fontSize: 11, 
-                      color: "#ef4444", 
-                      background: "white", 
-                      border: "1px solid #fecdd3",
-                      borderRadius: 6,
-                      padding: "4px 10px",
-                      cursor: "pointer", 
-                      fontFamily: "inherit", 
-                      fontWeight: 500,
-                      whiteSpace: "nowrap", 
-                      marginLeft: 12 
-                    }}
-                  >
-                    Lihat Detail
-                  </button>
-                </div>
-              </div>
+              <AlertBanner
+                type="warning"
+                title={`${dendaAktif[0].nama} — ${dendaAktif[0].tipe === 'hilang' ? 'buku hilang' : `terlambat ${dendaAktif[0].hari} hari`}`}
+                message={`${dendaAktif[0].buku} · Denda Rp ${dendaAktif[0].amount.toLocaleString('id')}`}
+                action="Lihat Detail"
+                onActionClick={() => navigate('/dashboard/petugas/denda')}
+              />
             </div>
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
             {statsData.map((stat, i) => (
-              <StatCard key={i} {...stat} />
+              <StatCardPetugas key={i} {...stat} />
             ))}
           </div>
 
@@ -322,29 +64,20 @@ export default function DashboardPetugas() {
             <div style={{ fontSize: "13.5px", fontWeight: 600, color: "#1a1d23", marginBottom: "12px" }}>Aksi Cepat</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "10px" }}>
               {[
-                { key: "pinjam-offline", label: "Pinjam Baru", sub: "Offline", color: "#2563eb", bg: "#eff6ff", path: "/dashboard/petugas/pinjam-offline" },
-                { key: "kembali-offline", label: "Pengembalian", sub: "Offline", color: "#16a34a", bg: "#f0fdf4", path: "/dashboard/petugas/kembali-offline" },
-                { key: "perpanjangan", label: "Perpanjangan", sub: "Request", color: "#d97706", bg: "#fffbeb", path: "/dashboard/petugas/perpanjangan" },
-                { key: "denda", label: "Bayar Denda", sub: "Terlambat/Hilang", color: "#ef4444", bg: "#fff1f2", path: "/dashboard/petugas/denda" },
+                { key: "pinjam-offline", label: "Pinjam Baru", sub: "Offline", color: "#2563eb", bg: "#eff6ff", path: "/dashboard/petugas/pinjam-offline", icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/></svg> },
+                { key: "kembali-offline", label: "Pengembalian", sub: "Offline", color: "#16a34a", bg: "#f0fdf4", path: "/dashboard/petugas/kembali-offline", icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><polyline points="9 10 12 13 15 10"/></svg> },
+                { key: "perpanjangan", label: "Perpanjangan", sub: "Request", color: "#d97706", bg: "#fffbeb", path: "/dashboard/petugas/perpanjangan", icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> },
+                { key: "denda", label: "Bayar Denda", sub: "Terlambat/Hilang", color: "#ef4444", bg: "#fff1f2", path: "/dashboard/petugas/denda", icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> },
               ].map((qa) => (
-                <button
+                <QuickActionButton
                   key={qa.key}
+                  label={qa.label}
+                  subtitle={qa.sub}
+                  icon={qa.icon}
+                  color={qa.color}
+                  bg={qa.bg}
                   onClick={() => navigate(qa.path)}
-                  style={{
-                    padding: "16px 10px",
-                    background: "#fff",
-                    border: "1px solid #e8eaed",
-                    borderRadius: 10, cursor: "pointer",
-                    display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
-                    transition: "all 0.15s", fontFamily: "inherit", textAlign: "center"
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = qa.color; e.currentTarget.style.background = qa.bg; e.currentTarget.style.transform = "translateY(-1px)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#e8eaed"; e.currentTarget.style.background = "#fff"; e.currentTarget.style.transform = "none"; }}
-                >
-                  <div style={{ width: 42, height: 42, borderRadius: 11, background: qa.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px" }}>📚</div>
-                  <div style={{ fontSize: 12.5, fontWeight: 500, color: "#1a1d23" }}>{qa.label}</div>
-                  <div style={{ fontSize: 11, color: "#8b92a5", marginTop: -4 }}>{qa.sub}</div>
-                </button>
+                />
               ))}
             </div>
           </div>

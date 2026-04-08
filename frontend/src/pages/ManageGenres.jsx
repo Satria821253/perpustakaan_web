@@ -1,61 +1,10 @@
-import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { genresAPI } from "../services/api";
+import { useManageGenres } from "../hooks/useManageGenres";
 
 export default function ManageGenres() {
   const navigate = useNavigate();
-  const [genres, setGenres] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [deleteModal, setDeleteModal] = useState({ show: false, id: null, name: '' });
-  const [stats, setStats] = useState({ total: 0, totalBooks: 0, mostPopular: '' });
-
-  useEffect(() => {
-    fetchGenres();
-  }, []);
-
-  const fetchGenres = async () => {
-    try {
-      setLoading(true);
-      const response = await genresAPI.getAll(false);
-      setGenres(response.data || []);
-      
-      // Calculate stats
-      const total = response.data?.length || 0;
-      const totalBooks = response.data?.reduce((sum, genre) => sum + (genre.book_count || 0), 0) || 0;
-      const mostPopular = response.data?.reduce((max, genre) => 
-        (genre.book_count || 0) > (max.book_count || 0) ? genre : max, 
-        response.data[0] || {}
-      );
-      
-      setStats({
-        total,
-        totalBooks,
-        mostPopular: mostPopular?.name || 'Belum ada'
-      });
-    } catch (error) {
-      console.error('Error fetching genres:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = (genre) => {
-    setDeleteModal({ show: true, id: genre.id, name: genre.name });
-  };
-
-  const confirmDelete = async () => {
-    try {
-      await genresAPI.delete(deleteModal.id);
-      setDeleteModal({ show: false, id: null, name: '' });
-      fetchGenres();
-      alert('Genre berhasil dihapus!');
-    } catch (error) {
-      alert(`Gagal menghapus genre: ${error.message}`);
-    }
-  };
-
-  const totalBooks = genres.reduce((sum, genre) => sum + (genre.book_count || 0), 0);
+  const { genres, loading, deleteModal, setDeleteModal, stats, totalBooks, handleDelete, confirmDelete } = useManageGenres();
 
   return (
     <DashboardLayout title="Genre Buku">

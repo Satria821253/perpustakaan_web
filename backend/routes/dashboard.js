@@ -487,6 +487,34 @@ router.get('/petugas', authMiddleware, async (req, res) => {
   }
 });
 
+// GET & PUT settings
+router.get('/settings', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const [settings] = await db.query('SELECT setting_key, setting_value FROM settings ORDER BY setting_key');
+    res.json({ settings });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal mengambil settings' });
+  }
+});
+
+router.put('/settings', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Akses ditolak' });
+    const { settings } = req.body; // [{ key, value }]
+    if (!Array.isArray(settings)) return res.status(400).json({ error: 'Format tidak valid' });
+    for (const { key, value } of settings) {
+      await db.query(
+        'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?',
+        [key, value, value]
+      );
+    }
+    res.json({ message: 'Settings berhasil disimpan' });
+  } catch (e) {
+    res.status(500).json({ error: 'Gagal menyimpan settings' });
+  }
+});
+
 function getTimeAgo(date) {
   const now = new Date();
   const diff = now - new Date(date);

@@ -69,10 +69,10 @@ export default function DashboardSidebarPetugas() {
           fetch('http://localhost:5000/api/borrowings/extension-requests?status=pending', {
             headers: { 'Authorization': `Bearer ${token}` }
           }),
-          fetch('http://localhost:5000/api/borrowings/borrow-requests?status=pending', {
+          fetch('http://localhost:5000/api/borrowings/reservations?status=active', {
             headers: { 'Authorization': `Bearer ${token}` }
           }),
-          fetch('http://localhost:5000/api/borrowings/return-requests?status=pending', {
+          fetch('http://localhost:5000/api/borrowings/borrowings?status=dipinjam&kanal=online&limit=1000', {
             headers: { 'Authorization': `Bearer ${token}` }
           })
         ]);
@@ -91,12 +91,12 @@ export default function DashboardSidebarPetugas() {
         
         if (borrowRequestsResponse.ok) {
           const data = await borrowRequestsResponse.json();
-          newBadges.pinjamOnline = data.requests?.length || 0;
+          newBadges.pinjamOnline = data.reservations?.length || 0;
         }
         
         if (returnRequestsResponse.ok) {
           const data = await returnRequestsResponse.json();
-          newBadges.kembaliOnline = data.requests?.length || 0;
+          newBadges.kembaliOnline = data.borrowings?.filter(b => b.kanal === 'online')?.length || 0;
         }
         
         setBadges(prev => ({ ...prev, ...newBadges }));

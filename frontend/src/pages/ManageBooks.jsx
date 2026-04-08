@@ -1,145 +1,28 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { booksAPI, categoriesAPI, genresAPI } from "../services/api";
+import { useManageBooks } from "../hooks/useManageBooks";
 import { getGenreStyle, getStatusStyle, getBookGradient, getInitials } from "../utils/colorUtils";
 import "../styles/dashboard.css";
 
 export default function ManageBooks() {
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedGenre, setSelectedGenre] = useState("all");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [sortBy, setSortBy] = useState("newest");
-  const [selectedBooks, setSelectedBooks] = useState([]);
-  const [selectAll, setSelectAll] = useState(false);
   const [viewMode, setViewMode] = useState("list");
-  const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ total: 0, tersedia: 0, dipinjam: 0, kritis: 0 });
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0 });
-  const [deleteModal, setDeleteModal] = useState({ show: false, bookId: null, bookTitle: '' });
-  const [categories, setCategories] = useState([]);
-  const [genres, setGenres] = useState([]);
-
-  const fetchBooks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = {
-        search: searchQuery || undefined,
-        sort: sortBy,
-        kategori: selectedCategory !== 'all' ? selectedCategory : undefined,
-        genre: selectedGenre !== 'all' ? selectedGenre : undefined,
-        status: selectedStatus !== 'all' ? selectedStatus : undefined,
-        page: pagination.page,
-        limit: pagination.limit
-      };
-      const data = await booksAPI.getAll(params);
-      setBooks(data.books || []);
-      setPagination(data.pagination || { page: 1, limit: 20, total: 0 });
-    } catch (error) {
-      console.error('Error fetching books:', error);
-      setBooks([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [searchQuery, sortBy, selectedCategory, selectedGenre, selectedStatus, pagination.page, pagination.limit]);
-
-  const fetchStats = async () => {
-    try {
-      const data = await booksAPI.getStats();
-      setStats({
-        total: data.total,
-        tersedia: data.tersedia,
-        dipinjam: data.dipinjam,
-        kritis: data.kritis
-      });
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    }
-  };
-
-  const fetchCategories = async () => {
-    try {
-      const response = await categoriesAPI.getAll(false);
-      setCategories(response.data || []);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
-  };
-
-  const fetchGenres = async () => {
-    try {
-      const response = await genresAPI.getAll(false);
-      setGenres(response.data || []);
-    } catch (error) {
-      console.error('Error fetching genres:', error);
-    }
-  };
-
-  useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
-
-  useEffect(() => {
-    fetchStats();
-    fetchCategories();
-    fetchGenres();
-  }, []);
-
-  const handleSelectAll = () => {
-    if (selectAll) {
-      setSelectedBooks([]);
-    } else {
-      setSelectedBooks(books.map(b => b.id));
-    }
-    setSelectAll(!selectAll);
-  };
-
-  const handleSelectBook = (id) => {
-    if (selectedBooks.includes(id)) {
-      setSelectedBooks(selectedBooks.filter(bookId => bookId !== id));
-    } else {
-      setSelectedBooks([...selectedBooks, id]);
-    }
-  };
+  const {
+    books, loading, stats, categories, genres, pagination, setPagination,
+    searchQuery, setSearchQuery, selectedGenre, setSelectedGenre,
+    selectedCategory, setSelectedCategory, selectedStatus, setSelectedStatus,
+    sortBy, setSortBy, selectedBooks, selectAll,
+    deleteModal, setDeleteModal,
+    handleSelectAll, handleSelectBook, handleDeleteConfirm, handleBulkDelete
+  } = useManageBooks();
 
   const handleDeleteClick = (book) => {
     setDeleteModal({ show: true, bookId: book.id, bookTitle: book.judul });
   };
 
-  const handleDeleteConfirm = async () => {
-    try {
-      await booksAPI.delete(deleteModal.bookId);
-      setDeleteModal({ show: false, bookId: null, bookTitle: '' });
-      fetchBooks();
-      fetchStats();
-    } catch (error) {
-      console.error('Error deleting book:', error);
-      alert('Gagal menghapus buku');
-    }
-  };
-
   const handleDeleteCancel = () => {
     setDeleteModal({ show: false, bookId: null, bookTitle: '' });
-  };
-
-  const handleBulkDelete = async () => {
-    if (selectedBooks.length === 0) return;
-    
-    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedBooks.length} buku yang dipilih?`)) {
-      try {
-        await Promise.all(selectedBooks.map(id => booksAPI.delete(id)));
-        setSelectedBooks([]);
-        setSelectAll(false);
-        fetchBooks();
-        fetchStats();
-      } catch (error) {
-        console.error('Error deleting books:', error);
-        alert('Gagal menghapus beberapa buku');
-      }
-    }
   };
 
   const getBadges = (book) => {

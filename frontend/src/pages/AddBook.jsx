@@ -1,163 +1,16 @@
-import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { booksAPI, categoriesAPI, genresAPI } from "../services/api";
-import { detectPdfPages } from "../utils/pdfUtils";
+import { useAddBook } from "../hooks/useAddBook";
 
 export default function AddBook() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    judul: "",
-    pengarang: "",
-    penerbit: "",
-    isbn: "",
-    tahun: "",
-    category_id: "",
-    stok: 1,
-    status: "Tersedia",
-    deskripsi: "",
-    jumlah_halaman: ""
-  });
-  const [categories, setCategories] = useState([]);
-  const [genres, setGenres] = useState([]);
-  const [selectedGenres, setSelectedGenres] = useState([]);
-  const [coverPreview, setCoverPreview] = useState(null);
-  const [coverFile, setCoverFile] = useState(null);
-  const [pdfFile, setPdfFile] = useState(null);
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    fetchCategories();
-    fetchGenres();
-  }, []);
-
-  const fetchCategories = async () => {
-    try {
-      const response = await categoriesAPI.getAll();
-      setCategories(response.data || []);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
-  };
-
-  const fetchGenres = async () => {
-    try {
-      const response = await genresAPI.getAll();
-      setGenres(response.data || []);
-    } catch (error) {
-      console.error('Error fetching genres:', error);
-    }
-  };
-
-
+  const {
+    formData, setFormData, categories, genres, selectedGenres,
+    coverPreview, pdfFile, pdfPreviewUrl, loading,
+    handleInputChange, toggleGenre, handleCoverUpload, handlePdfUpload, handleSubmit
+  } = useAddBook(navigate);
 
   const maxYear = new Date().getFullYear() - 1;
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData({ ...formData, [name]: name === 'stok' ? parseInt(value) || 1 : value });
-  };
-
-  const toggleGenre = (genreId) => {
-    setSelectedGenres(prev => 
-      prev.includes(genreId) 
-        ? prev.filter(id => id !== genreId)
-        : [...prev, genreId]
-    );
-  };
-
-  const handleCoverUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setCoverFile(file);
-      const reader = new FileReader();
-      reader.onload = (e) => setCoverPreview(e.target.result);
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handlePdfUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    
-    if (file.type !== 'application/pdf') {
-      alert('Hanya file PDF yang diperbolehkan');
-      return;
-    }
-    
-    setPdfFile(file);
-    
-    // Buat URL lokal untuk preview
-    const localUrl = URL.createObjectURL(file);
-    setPdfPreviewUrl(localUrl);
-    
-    // Detect jumlah halaman
-    const numPages = await detectPdfPages(file);
-    if (numPages > 0) {
-      setFormData({ ...formData, jumlah_halaman: numPages });
-    }
-  };
-
-  const handlePdfUploadToServer = async (file) => {
-    try {
-      const result = await booksAPI.uploadPreview(file);
-      if (result.numPages) {
-        setFormData({ ...formData, jumlah_halaman: result.numPages });
-      }
-      return result;
-    } catch (error) {
-      console.error('Gagal upload PDF:', error);
-      throw error;
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!formData.judul) { alert("Judul buku wajib diisi!"); return; }
-    if (!formData.pengarang) { alert("Pengarang wajib diisi!"); return; }
-    if (!formData.category_id) { alert("Kategori wajib diisi!"); return; }
-    
-    setLoading(true);
-    try {
-      let coverUrl = null;
-      let previewUrl = null;
-      
-      // Upload cover jika ada
-      if (coverFile) {
-        const uploadResult = await booksAPI.uploadCover(coverFile);
-        coverUrl = uploadResult.coverUrl;
-      }
-      
-      // Upload PDF saat simpan
-      if (pdfFile) {
-        const uploadResult = await handlePdfUploadToServer(pdfFile);
-        previewUrl = uploadResult.previewUrl;
-      }
-      
-      const bookData = {
-        judul: formData.judul,
-        pengarang: formData.pengarang,
-        penerbit: formData.penerbit || null,
-        tahun_terbit: formData.tahun ? parseInt(formData.tahun) : null,
-        isbn: formData.isbn || null,
-        category_id: formData.category_id ? parseInt(formData.category_id) : null,
-        genre_ids: selectedGenres,
-        deskripsi: formData.deskripsi || null,
-        stok: parseInt(formData.stok),
-        cover_image: coverUrl,
-        preview_pdf: previewUrl,
-        jumlah_halaman: formData.jumlah_halaman ? parseInt(formData.jumlah_halaman) : 0
-      };
-      
-      await booksAPI.create(bookData);
-      alert(`✅ Buku "${formData.judul}" berhasil disimpan!\n${formData.stok} eksemplar ditambahkan ke koleksi.`);
-      navigate("/dashboard/books");
-    } catch (error) {
-      alert(`❌ Gagal menyimpan buku: ${error.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <DashboardLayout title="Tambah Buku Baru">

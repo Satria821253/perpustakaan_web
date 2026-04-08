@@ -1,5 +1,6 @@
 import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { useKembaliOnline } from "../hooks/useKembaliOnline";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck, faBook, faExclamationTriangle, faRotateLeft,
@@ -144,44 +145,7 @@ function LeftPanel() {
 
 /* ─── MAIN ─── */
 export default function KembaliOnline() {
-  const [kode, setKode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [data, setData] = useState(null);
-  const [kondisi, setKondisi] = useState("baik");
-
-  const verify = async () => {
-    if (!kode.trim()) { alert("Masukkan kode!"); return; }
-    try {
-      setLoading(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch(`http://localhost:5000/api/borrowings/verify-return-code/${kode}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.message || "Kode tidak valid");
-      setData(d);
-    } catch (e) { alert(`Error: ${e.message}`); }
-    finally { setLoading(false); }
-  };
-
-  const confirm = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/borrowings/process-return-code", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ kode_pengembalian: kode, kondisi_buku: kondisi }),
-      });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.message || "Gagal");
-      alert("Pengembalian berhasil diproses!");
-      reset();
-    } catch (e) { alert(`Error: ${e.message}`); }
-    finally { setLoading(false); }
-  };
-
-  const reset = () => { setKode(""); setData(null); setKondisi("baik"); };
+  const { kode, setKode, loading, data, kondisi, setKondisi, verify, confirm, reset } = useKembaliOnline();
 
   const isLate = data && data.hari_tersisa < 0;
   const fmt = (d) => new Date(d).toLocaleDateString("id-ID", { day:"numeric", month:"short", year:"numeric" });

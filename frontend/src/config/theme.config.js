@@ -1,0 +1,111 @@
+export const THEME = {
+  colors: {
+    primary: {
+      main: '#2563eb',
+      light: '#3b82f6',
+      dark: '#1d4ed8',
+      bg: '#eff6ff',
+      border: '#bfdbfe',
+    },
+    success: {
+      main: '#16a34a',
+      light: '#22c55e',
+      bg: '#f0fdf4',
+      border: '#bbf7d0',
+    },
+    warning: {
+      main: '#d97706',
+      light: '#f59e0b',
+      bg: '#fffbeb',
+      border: '#fde68a',
+    },
+    danger: {
+      main: '#ef4444',
+      light: '#f87171',
+      bg: '#fff1f2',
+      border: '#fecdd3',
+    },
+    info: {
+      main: '#06b6d4',
+      bg: '#ecfeff',
+    },
+    purple: {
+      main: '#7c3aed',
+      light: '#8b5cf6',
+      bg: '#f5f3ff',
+    },
+    text: {
+      primary: '#1a1d23',
+      secondary: '#6b7280',
+      tertiary: '#8b92a5',
+      muted: '#b0b7c3',
+      disabled: '#d1d5db',
+    },
+    bg: {
+      primary: '#ffffff',
+      secondary: '#f9fafb',
+      tertiary: '#f3f4f6',
+      hover: '#f9fafb',
+    },
+    border: {
+      primary: '#e8eaed',
+      secondary: '#f3f4f6',
+      tertiary: '#f9fafb',
+    },
+  },
+  spacing: {
+    xs: '4px',
+    sm: '8px',
+    md: '12px',
+    lg: '16px',
+    xl: '20px',
+    '2xl': '24px',
+    '3xl': '32px',
+    '4xl': '40px',
+  },
+  borderRadius: {
+    sm: '4px',
+    md: '6px',
+    lg: '8px',
+    xl: '10px',
+    '2xl': '12px',
+    full: '9999px',
+  },
+  fontSize: {
+    xs: '10px',
+    sm: '11px',
+    base: '12px',
+    md: '13px',
+    lg: '14px',
+    xl: '16px',
+    '2xl': '18px',
+    '3xl': '20px',
+    '4xl': '24px',
+  },
+  fontWeight: {
+    normal: 400,
+    medium: 500,
+    semibold: 600,
+    bold: 700,
+  },
+  shadows: {
+    sm: '0 1px 2px rgba(0, 0, 0, 0.05)',
+    md: '0 4px 6px rgba(0, 0, 0, 0.07)',
+    lg: '0 10px 15px rgba(0, 0, 0, 0.1)',
+    xl: '0 20px 25px rgba(0, 0, 0, 0.15)',
+  },
+  transitions: {
+    fast: '0.12s',
+    base: '0.2s',
+    slow: '0.3s',
+  },
+  zIndex: {
+    dropdown: 100,
+    sticky: 200,
+    fixed: 300,
+    modal: 1000,
+    tooltip: 2000,
+  },
+};
+
+export default THEME;

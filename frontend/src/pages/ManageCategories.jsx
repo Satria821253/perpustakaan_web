@@ -1,59 +1,10 @@
-import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { categoriesAPI } from "../services/api";
+import { useManageCategories } from "../hooks/useManageCategories";
 
 export default function ManageCategories() {
   const navigate = useNavigate();
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [deleteModal, setDeleteModal] = useState({ show: false, id: null, name: '' });
-  const [stats, setStats] = useState({ total: 0, totalBooks: 0, mostPopular: '' });
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
-    try {
-      setLoading(true);
-      const response = await categoriesAPI.getAll(false);
-      setCategories(response.data || []);
-      
-      // Calculate stats
-      const total = response.data?.length || 0;
-      const totalBooks = response.data?.reduce((sum, cat) => sum + (cat.book_count || 0), 0) || 0;
-      const mostPopular = response.data?.reduce((max, cat) => 
-        (cat.book_count || 0) > (max.book_count || 0) ? cat : max, 
-        response.data[0] || {}
-      );
-      
-      setStats({
-        total,
-        totalBooks,
-        mostPopular: mostPopular?.name || 'Belum ada'
-      });
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = (category) => {
-    setDeleteModal({ show: true, id: category.id, name: category.name });
-  };
-
-  const confirmDelete = async () => {
-    try {
-      await categoriesAPI.delete(deleteModal.id);
-      setDeleteModal({ show: false, id: null, name: '' });
-      fetchCategories();
-      alert('Kategori berhasil dihapus!');
-    } catch (error) {
-      alert(`Gagal menghapus kategori: ${error.message}`);
-    }
-  };
+  const { categories, loading, deleteModal, setDeleteModal, stats, handleDelete, confirmDelete } = useManageCategories();
 
   return (
     <DashboardLayout title="Kategori Buku">

@@ -1,147 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
-import Card from '../components/Card';
-import Badge from '../components/Badge';
+import { Card, Badge } from '../components/common';
+import { useExtensionRequests } from '../hooks/useExtensionRequests';
 
 export default function ExtensionRequests() {
-  const [loading, setLoading] = useState(true);
-  const [requests, setRequests] = useState([]);
-  const [filter, setFilter] = useState('pending'); // pending, approved, rejected
-  const [processing, setProcessing] = useState(null);
-
-  // Fetch all requests for accurate counts
-  const [allRequests, setAllRequests] = useState([]);
-  
-  useEffect(() => {
-    fetchAllRequests();
-    
-    // Auto refresh every 10 seconds
-    const interval = setInterval(() => {
-      fetchAllRequests();
-    }, 10000);
-    
-    return () => clearInterval(interval);
-  }, []);
-  
-  const fetchAllRequests = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/borrowings/extension-requests`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) throw new Error('Failed to fetch requests');
-
-      const data = await response.json();
-      setAllRequests(data.requests || []);
-    } catch (error) {
-      console.error('Error fetching all requests:', error);
-    }
-  };
-  
-  useEffect(() => {
-    fetchRequests();
-  }, [filter]);
-
-  const fetchRequests = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      
-      // Fetch all requests to get accurate counts
-      const response = await fetch(`http://localhost:5000/api/borrowings/extension-requests`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) throw new Error('Failed to fetch requests');
-
-      const data = await response.json();
-      const allRequests = data.requests || [];
-      
-      // Filter based on current filter
-      const filteredRequests = allRequests.filter(r => r.status === filter);
-      setRequests(filteredRequests);
-      
-    } catch (error) {
-      console.error('Error fetching requests:', error);
-      alert('Gagal mengambil data request perpanjangan');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleApprove = async (requestId) => {
-    if (!confirm('Setujui request perpanjangan ini?')) return;
-
-    try {
-      setProcessing(requestId);
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/borrowings/extension-approve/${requestId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ action: 'approve' })
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to approve');
-      }
-
-      const result = await response.json();
-      alert(`Request perpanjangan disetujui! Durasi tambahan: ${result.durasi_tambahan || '7 hari'}`);
-      
-      // Refresh data
-      await fetchRequests();
-    } catch (error) {
-      console.error('Error approving request:', error);
-      alert(error.message);
-    } finally {
-      setProcessing(null);
-    }
-  };
-
-  const handleReject = async (requestId) => {
-    const reason = prompt('Alasan penolakan:');
-    if (!reason) return;
-
-    try {
-      setProcessing(requestId);
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/borrowings/extension-approve/${requestId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ 
-          action: 'reject',
-          rejection_reason: reason
-        })
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to reject');
-      }
-
-      alert('Request perpanjangan ditolak');
-      
-      // Refresh data
-      await fetchRequests();
-    } catch (error) {
-      console.error('Error rejecting request:', error);
-      alert(error.message);
-    } finally {
-      setProcessing(null);
-    }
-  };
+  const [filter, setFilter] = useState('pending');
+  const { requests, loading, processing, pendingCount, approvedCount, rejectedCount, handleApprove, handleReject } = useExtensionRequests(filter);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -213,11 +77,6 @@ export default function ExtensionRequests() {
     date.setDate(date.getDate() + durasiHari);
     return formatDate(date);
   };
-
-  // Count by status from all requests
-  const pendingCount = allRequests.filter(r => r.status === 'pending').length;
-  const approvedCount = allRequests.filter(r => r.status === 'approved').length;
-  const rejectedCount = allRequests.filter(r => r.status === 'rejected').length;
 
   return (
     <DashboardLayout title="Request Perpanjangan">

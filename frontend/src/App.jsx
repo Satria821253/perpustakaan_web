@@ -25,6 +25,12 @@ import AnalyticsBuku from "./pages/AnalyticsBuku";
 import LaporanPeminjaman from "./pages/LaporanPeminjaman";
 import LaporanKeuangan from "./pages/LaporanKeuangan";
 import LaporanPengguna from "./pages/LaporanPengguna";
+import ManageMembers from "./pages/ManageMembers";
+import ManageStaff from "./pages/ManageStaff";
+import RiwayatPengembalian from "./pages/RiwayatPengembalian";
+import RiwayatDenda from "./pages/RiwayatDenda";
+import Payments from "./pages/Payments";
+import Settings from "./pages/Settings";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import "./App.css";
 
@@ -147,6 +153,46 @@ function App() {
         <Route path="/dashboard/laporan-pengguna" element={
           <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <LaporanPengguna />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/members" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <ManageMembers />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/staff" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <ManageStaff />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/borrowing-history" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <RiwayatPeminjaman />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/return-history" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <RiwayatPengembalian />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/fine-history" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <RiwayatDenda />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/payments" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <Payments />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/financial-reports" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <LaporanKeuangan />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/settings" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <Settings />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/petugas" element={
