@@ -1,14 +1,17 @@
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useAddCategory } from "../hooks/useAddCategory";
+import Notification from "../components/Notification";
 
 export default function AddCategory() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { formData, setFormData, loading, colorOptions, handleSubmit } = useAddCategory(id, navigate);
+  const { formData, setFormData, loading, colorOptions, notification, handleSubmit } = useAddCategory(id, navigate);
 
   return (
-    <DashboardLayout title={id ? "Edit Kategori" : "Tambah Kategori"}>
+    <>
+      <Notification notification={notification} />
+      <DashboardLayout title={id ? "Edit Kategori" : "Tambah Kategori"}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
         <button onClick={() => navigate('/dashboard/categories')} style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280" }}>
           <i className="fas fa-arrow-left" style={{ fontSize: "14px" }}></i>
@@ -99,5 +102,6 @@ export default function AddCategory() {
         </div>
       </form>
     </DashboardLayout>
+    </>
   );
 }

@@ -93,12 +93,39 @@ router.get('/stats', async (req, res) => {
   const { period = '30' } = req.query;
   const p = parseInt(period) || 30;
   try {
+    // Basic stats
     const [statsRows] = await db.query(
       'SELECT COUNT(*) as total, SUM(status = ?) as aktif, SUM(status = ?) as selesai, SUM(status = ?) as terlambat FROM borrowings WHERE tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL ? DAY)',
       ['dipinjam', 'dikembalikan', 'terlambat', p]
     );
     const stats = statsRows[0];
 
+    // Channel distribution
+    const [channelStats] = await db.query(
+      'SELECT kanal, COUNT(*) as count FROM borrowings WHERE tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY kanal',
+      [p]
+    );
+    
+    let online = 0, offline = 0;
+    channelStats.forEach(row => {
+      if (row.kanal === 'online') online = row.count;
+      if (row.kanal === 'offline') offline = row.count;
+    });
+
+    // Top borrowers
+    const [topBorrowers] = await db.query(
+      `SELECT u.nama, a.nomor_anggota, COUNT(b.id) as total_pinjam
+       FROM borrowings b
+       JOIN anggota a ON b.anggota_id = a.id
+       JOIN users u ON a.user_id = u.id
+       WHERE b.tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+       GROUP BY a.id, u.nama, a.nomor_anggota
+       ORDER BY total_pinjam DESC
+       LIMIT 10`,
+      [p]
+    );
+
+    // Trend data
     let trendQuery, trendParams = [];
     if (p === 7) {
       trendQuery = 'SELECT DATE_FORMAT(MIN(tanggal_pinjam), "%d %b") as label, COUNT(*) as total FROM borrowings WHERE tanggal_pinjam >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) GROUP BY DATE(tanggal_pinjam) ORDER BY DATE(tanggal_pinjam)';
@@ -115,9 +142,12 @@ router.get('/stats', async (req, res) => {
         total: stats.total || 0,
         aktif: stats.aktif || 0,
         selesai: stats.selesai || 0,
-        terlambat: stats.terlambat || 0
+        terlambat: stats.terlambat || 0,
+        online: online,
+        offline: offline
       },
-      trend
+      trend,
+      topBorrowers
     });
   } catch (error) {
     console.error('Borrowings stats error:', error.message, error.stack);

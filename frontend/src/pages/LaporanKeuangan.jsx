@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import TrendChart from "../components/charts/TrendChart";
+import PieChart from "../components/charts/PieChart";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 
@@ -13,15 +14,31 @@ const METHOD_COLORS = {
 export default function LaporanKeuangan() {
   const navigate = useNavigate();
   const [period, setPeriod] = useState('30');
-  const [data, setData] = useState({ stats: { totalDenda: 0, lunas: 0, pending: 0, totalKasus: 0 }, byMethod: [], trend: [], recentRows: [] });
+  const [data, setData] = useState({ 
+    stats: { totalDenda: 0, lunas: 0, pending: 0, totalKasus: 0, totalPemasukan: 0, avgDenda: 0 }, 
+    byMethod: [], 
+    byStatus: [],
+    trend: [], 
+    recentRows: [],
+    topOffenders: []
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
-    fetch(`http://localhost:5000/api/payments/report?period=${period}`)
-      .then(r => r.json())
-      .then(d => { setData(d); setLoading(false); })
-      .catch(() => setLoading(false));
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const response = await fetch(`http://localhost:5000/api/payments/report?period=${period}`);
+        const result = await response.json();
+        setData(result);
+      } catch (error) {
+        console.error('Error fetching financial report:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchData();
   }, [period]);
 
   const { stats, byMethod, trend, recentRows } = data;

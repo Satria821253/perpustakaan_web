@@ -124,6 +124,7 @@ export default function DashboardSidebar() {
         <div style={{ fontSize: "10px", textTransform: "uppercase", letterSpacing: "0.8px", color: "#b0b7c3", padding: "0 10px", marginBottom: "4px", fontWeight: 500 }}>Sistem</div>
         <NavItem to="/dashboard/reports" icon='<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' label="Laporan & Statistik" isActive={isActive} activeItemRef={activeItemRef} />
         <NavItem to="/dashboard/settings" icon='<circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/>' label="Pengaturan" isActive={isActive} activeItemRef={activeItemRef} />
+        <NavItem to="/dashboard/manage-koin" icon='<circle cx="12" cy="12" r="3"/><circle r="3" cx="12" cy="12"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>' label="Pengaturan Koin" isActive={isActive} activeItemRef={activeItemRef} />
       </div>
 
       <div style={{ marginTop: "auto", padding: "14px 20px", borderTop: "1px solid #e8eaed" }}>

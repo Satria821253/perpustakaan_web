@@ -3,18 +3,25 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import { Avatar, Chip } from "../components/common";
 import { StaffModal } from "../components/modals";
 import { useStaff } from "../hooks/useStaff";
+import Notification from "../components/Notification";
 
 export default function ManageStaff() {
-  const { staff, loading, saveStaff, toggleStatus, deleteStaff } = useStaff();
+  const { staff, loading, notification, saveStaff, toggleStatus, deleteStaff } = useStaff();
   const [modal, setModal] = useState(null);
 
   const handleSave = async (form) => {
-    await saveStaff(form, modal);
-    setModal(null);
+    try {
+      await saveStaff(form, modal);
+      setModal(null);
+    } catch (error) {
+      // Error already handled in hook with notification
+    }
   };
 
   return (
-    <DashboardLayout title="Kelola Petugas">
+    <>
+      <Notification notification={notification} />
+      <DashboardLayout title="Kelola Petugas">
       {modal && (
         <StaffModal
           staff={modal.mode === "edit" ? modal.data : null}
@@ -82,5 +89,6 @@ export default function ManageStaff() {
         )}
       </div>
     </DashboardLayout>
+    </>
   );
 }

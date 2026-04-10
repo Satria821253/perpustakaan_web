@@ -276,6 +276,14 @@ export const membersAPI = {
     });
     if (!response.ok) throw new Error('Failed to fetch members');
     return response.json();
+  },
+
+  getDetail: async (id) => {
+    const response = await fetch(`${API_URL}/users/members/${id}/detail`, {
+      headers: getAuthHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch member detail');
+    return response.json();
   }
 };
 

@@ -25,13 +25,22 @@ import AnalyticsBuku from "./pages/AnalyticsBuku";
 import LaporanPeminjaman from "./pages/LaporanPeminjaman";
 import LaporanKeuangan from "./pages/LaporanKeuangan";
 import LaporanPengguna from "./pages/LaporanPengguna";
+import TrendPeminjaman from "./pages/TrendPeminjaman";
+import TrendRating from "./pages/TrendRating";
+import TrendUlasan from "./pages/TrendUlasan";
+import TrendBaca from "./pages/TrendBaca";
+import TrendPendaftaranAnggota from "./pages/TrendPendaftaranAnggota";
 import ManageMembers from "./pages/ManageMembers";
 import ManageStaff from "./pages/ManageStaff";
 import RiwayatPengembalian from "./pages/RiwayatPengembalian";
 import RiwayatDenda from "./pages/RiwayatDenda";
+import DendaAktif from "./pages/DendaAktif";
+import BukuTerlambat from "./pages/BukuTerlambat";
+import BukuHilang from "./pages/BukuHilang";
 import Payments from "./pages/Payments";
 import Settings from "./pages/Settings";
 import ProtectedRoute from "./routes/ProtectedRoute";
+import ManageKoin from "./pages/ManageKoin";
 import "./App.css";
 
 // Define roles outside component to avoid re-creating arrays
@@ -140,6 +149,26 @@ function App() {
             <AnalyticsBuku />
           </ProtectedRoute>
         } />
+        <Route path="/dashboard/analytics-buku/peminjaman" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <TrendPeminjaman />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/analytics-buku/rating" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <TrendRating />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/analytics-buku/ulasan" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <TrendUlasan />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/analytics-buku/baca" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <TrendBaca />
+          </ProtectedRoute>
+        } />
         <Route path="/dashboard/laporan-peminjaman" element={
           <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <LaporanPeminjaman />
@@ -153,6 +182,11 @@ function App() {
         <Route path="/dashboard/laporan-pengguna" element={
           <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <LaporanPengguna />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/laporan-pengguna/trend" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <TrendPendaftaranAnggota />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/members" element={
@@ -190,9 +224,14 @@ function App() {
             <LaporanKeuangan />
           </ProtectedRoute>
         } />
-        <Route path="/dashboard/settings" element={
+<Route path="/dashboard/settings" element={
           <ProtectedRoute allowedRoles={ADMIN_ROLES}>
             <Settings />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/manage-koin" element={
+          <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+            <ManageKoin />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/petugas" element={
@@ -238,6 +277,21 @@ function App() {
         <Route path="/dashboard/petugas/katalog" element={
           <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
             <BookCatalog />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/denda" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <DendaAktif />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/terlambat" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <BukuTerlambat />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/petugas/hilang" element={
+          <ProtectedRoute allowedRoles={PETUGAS_ROLES}>
+            <BukuHilang />
           </ProtectedRoute>
         } />
       </Routes>

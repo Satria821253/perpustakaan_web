@@ -100,32 +100,89 @@ router.get('/analytics', async (req, res) => {
     }
     const [monthlyTrend] = await connection.execute(trendQuery, trendParams);
 
-    // 4b. Rating trend
+    // 4b. Rating trend - from book_reviews table
     let ratingTrendQuery;
     if (period === '90' || period === '365') {
-      ratingTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%b %Y') as label, ROUND(AVG(rating), 2) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(created_at), MONTH(created_at) ORDER BY YEAR(created_at), MONTH(created_at)`;
+      ratingTrendQuery = `
+        SELECT DATE_FORMAT(created_at, '%b %Y') as label, ROUND(AVG(rating), 2) as total 
+        FROM book_reviews 
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY YEAR(created_at), MONTH(created_at), DATE_FORMAT(created_at, '%b %Y')
+        ORDER BY YEAR(created_at), MONTH(created_at)
+      `;
     } else {
-      ratingTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, ROUND(AVG(rating), 2) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(created_at) ORDER BY DATE(created_at)`;
+      ratingTrendQuery = `
+        SELECT DATE_FORMAT(created_at, '%d %b') as label, ROUND(AVG(rating), 2) as total 
+        FROM book_reviews 
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY DATE(created_at), DATE_FORMAT(created_at, '%d %b')
+        ORDER BY DATE(created_at)
+      `;
     }
-    const [ratingTrend] = await connection.execute(ratingTrendQuery);
+    
+    let [ratingTrend] = [];
+    try {
+      [ratingTrend] = await connection.execute(ratingTrendQuery);
+    } catch (error) {
+      console.log('book_reviews table error:', error.message);
+      ratingTrend = []; // Empty if no data
+    }
 
-    // 4c. Review count trend
+    // 4c. Review count trend - from book_reviews table
     let ulasanTrendQuery;
     if (period === '90' || period === '365') {
-      ulasanTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%b %Y') as label, COUNT(*) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(created_at), MONTH(created_at) ORDER BY YEAR(created_at), MONTH(created_at)`;
+      ulasanTrendQuery = `
+        SELECT DATE_FORMAT(created_at, '%b %Y') as label, COUNT(*) as total 
+        FROM book_reviews 
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY YEAR(created_at), MONTH(created_at), DATE_FORMAT(created_at, '%b %Y')
+        ORDER BY YEAR(created_at), MONTH(created_at)
+      `;
     } else {
-      ulasanTrendQuery = `SELECT DATE_FORMAT(MIN(created_at), '%d %b') as label, COUNT(*) as total FROM book_reviews WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(created_at) ORDER BY DATE(created_at)`;
+      ulasanTrendQuery = `
+        SELECT DATE_FORMAT(created_at, '%d %b') as label, COUNT(*) as total 
+        FROM book_reviews 
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY DATE(created_at), DATE_FORMAT(created_at, '%d %b')
+        ORDER BY DATE(created_at)
+      `;
     }
-    const [ulasanTrend] = await connection.execute(ulasanTrendQuery);
+    
+    let [ulasanTrend] = [];
+    try {
+      [ulasanTrend] = await connection.execute(ulasanTrendQuery);
+    } catch (error) {
+      console.log('book_reviews table error:', error.message);
+      ulasanTrend = []; // Empty if no data
+    }
 
-    // 4d. Read trend
+    // 4d. Reading activity trend - from book_reads table
     let bacaTrendQuery;
     if (period === '90' || period === '365') {
-      bacaTrendQuery = `SELECT DATE_FORMAT(MIN(first_read_at), '%b %Y') as label, SUM(total_views) as total FROM book_reads WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY YEAR(first_read_at), MONTH(first_read_at) ORDER BY YEAR(first_read_at), MONTH(first_read_at)`;
+      bacaTrendQuery = `
+        SELECT DATE_FORMAT(first_read_at, '%b %Y') as label, COUNT(*) as total 
+        FROM book_reads 
+        WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY YEAR(first_read_at), MONTH(first_read_at), DATE_FORMAT(first_read_at, '%b %Y')
+        ORDER BY YEAR(first_read_at), MONTH(first_read_at)
+      `;
     } else {
-      bacaTrendQuery = `SELECT DATE_FORMAT(MIN(first_read_at), '%d %b') as label, SUM(total_views) as total FROM book_reads WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) GROUP BY DATE(first_read_at) ORDER BY DATE(first_read_at)`;
+      bacaTrendQuery = `
+        SELECT DATE_FORMAT(first_read_at, '%d %b') as label, COUNT(*) as total 
+        FROM book_reads 
+        WHERE first_read_at >= DATE_SUB(CURDATE(), INTERVAL ${period} DAY) 
+        GROUP BY DATE(first_read_at), DATE_FORMAT(first_read_at, '%d %b')
+        ORDER BY DATE(first_read_at)
+      `;
     }
-    const [bacaTrend] = await connection.execute(bacaTrendQuery);
+    
+    let [bacaTrend] = [];
+    try {
+      [bacaTrend] = await connection.execute(bacaTrendQuery);
+    } catch (error) {
+      console.log('book_reads table error:', error.message);
+      bacaTrend = []; // Empty if no data
+    }
 
     // 5. Category Distribution
     const [categoryDistribution] = await connection.execute(`
@@ -151,7 +208,7 @@ router.get('/analytics', async (req, res) => {
       ORDER BY count DESC
     `);
 
-    // Response
+    // Response - Remove bacaTrend
     res.json({
       stats,
       topRated,

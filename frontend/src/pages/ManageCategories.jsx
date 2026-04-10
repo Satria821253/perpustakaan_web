@@ -1,13 +1,17 @@
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useManageCategories } from "../hooks/useManageCategories";
+import Notification from "../components/Notification";
 
 export default function ManageCategories() {
   const navigate = useNavigate();
-  const { categories, loading, deleteModal, setDeleteModal, stats, handleDelete, confirmDelete } = useManageCategories();
+  // eslint-disable-next-line no-unused-vars
+  const { categories, loading, deleteModal, setDeleteModal, stats, totalBooks, notification, handleDelete, confirmDelete } = useManageCategories();
 
   return (
-    <DashboardLayout title="Kategori Buku">
+    <>
+      <Notification notification={notification} />
+      <DashboardLayout title="Kategori Buku">
       <div style={{ padding: "24px 28px" }}>
         {/* Page Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
@@ -153,5 +157,6 @@ export default function ManageCategories() {
         }
       `}</style>
     </DashboardLayout>
+    </>
   );
 }

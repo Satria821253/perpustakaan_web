@@ -1,13 +1,16 @@
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useManageGenres } from "../hooks/useManageGenres";
+import Notification from "../components/Notification";
 
 export default function ManageGenres() {
   const navigate = useNavigate();
-  const { genres, loading, deleteModal, setDeleteModal, stats, totalBooks, handleDelete, confirmDelete } = useManageGenres();
+  const { genres, loading, deleteModal, setDeleteModal, stats, totalBooks, notification, handleDelete, confirmDelete } = useManageGenres();
 
   return (
-    <DashboardLayout title="Genre Buku">
+    <>
+      <Notification notification={notification} />
+      <DashboardLayout title="Genre Buku">
       <div style={{ padding: "24px 28px" }}>
         {/* Page Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
@@ -162,5 +165,6 @@ export default function ManageGenres() {
         </div>
       )}
     </DashboardLayout>
+    </>
   );
 }

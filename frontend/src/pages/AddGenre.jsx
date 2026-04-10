@@ -1,14 +1,17 @@
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useAddGenre } from "../hooks/useAddGenre";
+import Notification from "../components/Notification";
 
 export default function AddGenre() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { formData, setFormData, loading, colorOptions, handleSubmit } = useAddGenre(id, navigate);
+  const { formData, setFormData, loading, colorOptions, notification, handleSubmit } = useAddGenre(id, navigate);
 
   return (
-    <DashboardLayout title={id ? "Edit Genre" : "Tambah Genre"}>
+    <>
+      <Notification notification={notification} />
+      <DashboardLayout title={id ? "Edit Genre" : "Tambah Genre"}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
         <button onClick={() => navigate('/dashboard/genres')} style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e8eaed", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#6b7280" }}>
           <i className="fas fa-arrow-left" style={{ fontSize: "14px" }}></i>
@@ -98,5 +101,6 @@ export default function AddGenre() {
         </div>
       </form>
     </DashboardLayout>
+    </>
   );
 }

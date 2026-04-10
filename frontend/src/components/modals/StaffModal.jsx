@@ -4,8 +4,7 @@ export default function StaffModal({ staff, onClose, onSave }) {
   const [form, setForm] = useState({
     nama: staff?.nama || "",
     email: staff?.email || "",
-    password: "",
-    no_telepon: staff?.no_telepon || ""
+    password: ""
   });
   const [loading, setLoading] = useState(false);
 
@@ -25,8 +24,7 @@ export default function StaffModal({ staff, onClose, onSave }) {
   const fields = [
     { label: "Nama Lengkap", key: "nama", type: "text", required: true },
     { label: "Email", key: "email", type: "email", required: true },
-    { label: "Password", key: "password", type: "password", required: !staff, placeholder: staff ? "Kosongkan jika tidak diubah" : "" },
-    { label: "No. Telepon", key: "no_telepon", type: "text" },
+    { label: "Password", key: "password", type: "password", required: !staff, placeholder: staff ? "Kosongkan jika tidak diubah" : "" }
   ];
 
   return (

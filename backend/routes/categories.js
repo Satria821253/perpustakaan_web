@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
-const { authMiddleware: authenticateToken, roleMiddleware: requireRole } = require('../middleware/auth');
+const { authMiddleware } = require('../middleware/auth');
 
 /**
  * @swagger
@@ -112,8 +112,16 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create new category (admin only)
-router.post('/', authenticateToken, requireRole(['admin']), async (req, res) => {
+router.post('/', authMiddleware, async (req, res) => {
   try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak. Hanya admin yang dapat menambah kategori.'
+      });
+    }
+    
     const { name, description, color } = req.body;
     
     if (!name) {
@@ -157,9 +165,18 @@ router.post('/', authenticateToken, requireRole(['admin']), async (req, res) => 
   }
 });
 
+
 // Update category (admin only)
-router.put('/:id', authenticateToken, requireRole(['admin']), async (req, res) => {
+router.put('/:id', authMiddleware, async (req, res) => {
   try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak. Hanya admin yang dapat mengubah kategori.'
+      });
+    }
+    
     const { id } = req.params;
     const { name, description, color, is_active } = req.body;
     
@@ -207,8 +224,16 @@ router.put('/:id', authenticateToken, requireRole(['admin']), async (req, res) =
 });
 
 // Delete category (admin only)
-router.delete('/:id', authenticateToken, requireRole(['admin']), async (req, res) => {
+router.delete('/:id', authMiddleware, async (req, res) => {
   try {
+    // Check if user is admin
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak. Hanya admin yang dapat menghapus kategori.'
+      });
+    }
+    
     const { id } = req.params;
     
     // Check if category exists

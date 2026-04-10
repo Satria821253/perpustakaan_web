@@ -6,6 +6,12 @@ export function useManageCategories() {
   const [loading, setLoading] = useState(true);
   const [deleteModal, setDeleteModal] = useState({ show: false, id: null, name: "" });
   const [stats, setStats] = useState({ total: 0, totalBooks: 0, mostPopular: "" });
+  const [notification, setNotification] = useState({ show: false, message: "", type: "" });
+
+  const showNotification = (message, type = "info") => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => setNotification({ show: false, message: "", type: "" }), 3000);
+  };
 
   useEffect(() => { fetchCategories(); }, []);
 
@@ -20,21 +26,32 @@ export function useManageCategories() {
       setStats({ total: data.length, totalBooks, mostPopular: mostPopular?.name || "Belum ada" });
     } catch (e) {
       console.error(e);
+      showNotification("Gagal memuat data kategori", "error");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDelete = (category) => {
+    setDeleteModal({ show: true, id: category.id, name: category.name });
   };
 
   const confirmDelete = async () => {
     try {
       await categoriesAPI.delete(deleteModal.id);
       setDeleteModal({ show: false, id: null, name: "" });
+      showNotification(`Kategori "${deleteModal.name}" berhasil dihapus!`, "success");
       fetchCategories();
-      alert("Kategori berhasil dihapus!");
     } catch (e) {
-      alert(`Gagal: ${e.message}`);
+      let errorMessage = e.message;
+      if (e.message.includes('403') || e.message.includes('Forbidden')) {
+        errorMessage = "Akses ditolak. Pastikan Anda login sebagai admin.";
+      }
+      showNotification(`Gagal menghapus kategori: ${errorMessage}`, "error");
     }
   };
 
-  return { categories, loading, deleteModal, setDeleteModal, stats, confirmDelete };
+  const totalBooks = categories.reduce((s, c) => s + (c.book_count || 0), 0);
+
+  return { categories, loading, deleteModal, setDeleteModal, stats, totalBooks, notification, handleDelete, confirmDelete };
 }

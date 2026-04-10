@@ -3,8 +3,8 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
 export function useLaporanPengguna() {
-  const [period, setPeriod] = useState('30');
-  const [stats, setStats] = useState({ totalAnggota: 0, anggotaBaru: 0, aktif: 0, nonAktif: 0 });
+  const [period, setPeriod] = useState('7');
+  const [stats, setStats] = useState({ totalAnggota: 0, baru: 0, aktif: 0, nonAktif: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { fetchData(); }, [period]);
@@ -12,9 +12,9 @@ export function useLaporanPengguna() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`http://localhost:5000/api/dashboard/member-stats?period=${period}`);
+      const response = await fetch(`http://localhost:5000/api/users/report?period=${period}`);
       const data = await response.json();
-      setStats(data || { totalAnggota: 0, anggotaBaru: 0, aktif: 0, nonAktif: 0 });
+      setStats(data.stats || { totalAnggota: 0, baru: 0, aktif: 0, nonAktif: 0 });
     } catch (error) {
       console.error('Error:', error);
     } finally {
@@ -26,9 +26,9 @@ export function useLaporanPengguna() {
     const csvContent = "data:text/csv;charset=utf-8," + 
       "Metrik,Nilai\n" +
       `Total Anggota,${stats.totalAnggota}\n` +
-      `Anggota Baru,${stats.anggotaBaru || stats.anggotaBulanIni || 0}\n` +
-      `Sedang Meminjam,${stats.aktif || stats.sedangMeminjam || 0}\n` +
-      `Memiliki Denda,${stats.nonAktif || stats.memilikiDenda || 0}`;
+      `Anggota Baru,${stats.baru || 0}\n` +
+      `Aktif,${stats.aktif || 0}\n` +
+      `Non Aktif,${stats.nonAktif || 0}`;
     const link = document.createElement("a");
     link.setAttribute("href", encodeURI(csvContent));
     link.setAttribute("download", `laporan-pengguna-${new Date().toISOString().split('T')[0]}.csv`);
@@ -54,9 +54,9 @@ export function useLaporanPengguna() {
       head: [['Metrik', 'Nilai']],
       body: [
         ['Total Anggota', stats.totalAnggota],
-        ['Anggota Baru', stats.anggotaBaru || stats.anggotaBulanIni || 0],
-        ['Sedang Meminjam', stats.aktif || stats.sedangMeminjam || 0],
-        ['Memiliki Denda', stats.nonAktif || stats.memilikiDenda || 0]
+        ['Anggota Baru', stats.baru || 0],
+        ['Aktif', stats.aktif || 0],
+        ['Non Aktif', stats.nonAktif || 0]
       ]
     });
     

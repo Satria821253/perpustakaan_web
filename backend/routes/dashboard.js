@@ -53,7 +53,7 @@ router.get('/recent-transactions', async (req, res) => {
       INNER JOIN anggota a ON b.anggota_id = a.id
       INNER JOIN users u ON a.user_id = u.id
       INNER JOIN books bk ON b.book_id = bk.id
-      LEFT JOIN users staff ON b.processed_by = staff.id
+      LEFT JOIN users staff ON b.petugas_id = staff.id
       ORDER BY b.created_at DESC
       LIMIT 5
     `);

@@ -1,27 +1,38 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import TrendChart from "../components/charts/TrendChart";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 
-const getRankStyle = i => i === 0 ? { color: '#d97706', fontWeight: 700 } : i === 1 ? { color: '#6b7280', fontWeight: 700 } : i === 2 ? { color: '#b45309', fontWeight: 700 } : { color: '#b0b7c3', fontWeight: 700 };
-
 export default function LaporanPengguna() {
   const navigate = useNavigate();
   const [period, setPeriod] = useState('30');
-  const [data, setData] = useState({ stats: { totalAnggota: 0, aktif: 0, nonAktif: 0, baru: 0 }, trend: [], topBorrowers: [], recentMembers: [] });
+  const [data, setData] = useState({ 
+    stats: { totalAnggota: 0, aktif: 0, nonAktif: 0, baru: 0, aktiveTrend: 0, baruTrend: 0 }, 
+    trend: [], 
+    recentMembers: [] 
+  });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    setLoading(true);
-    fetch(`http://localhost:5000/api/users/report?period=${period}`)
-      .then(r => r.json())
-      .then(d => { setData(d); setLoading(false); })
-      .catch(() => setLoading(false));
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`http://localhost:5000/api/users/report?period=${period}`);
+      const result = await response.json();
+      setData(result);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [period]);
 
-  const { stats, trend, topBorrowers, recentMembers } = data;
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const { stats, trend, recentMembers } = data;
 
   const exportCSV = () => {
     const header = 'No,Nama,Email,No. Anggota,Status,Koin,Tgl Daftar,Total Pinjam\n';
@@ -47,7 +58,7 @@ export default function LaporanPengguna() {
     doc.save(`laporan-pengguna-${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
-  const getInitials = name => name?.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+
 
   return (
     <DashboardLayout title="Laporan Pengguna">
@@ -108,46 +119,71 @@ export default function LaporanPengguna() {
           </div>
         ))}
       </div>
-
-      {/* Chart + Top borrowers */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "16px", marginBottom: "20px" }}>
+      {/* Chart */}
+      <div style={{ marginBottom: "20px" }}>
         {/* Trend */}
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
-          <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}>📈</div>
-            <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Tren Pendaftaran Anggota</div>
+          <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}>📈</div>
+              <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Tren Pendaftaran Anggota</div>
+            </div>
+            <button 
+              onClick={() => navigate('/dashboard/laporan-pengguna/trend')}
+              style={{ 
+                padding: "6px 12px", 
+                border: "1px solid #e8eaed", 
+                borderRadius: "6px", 
+                background: "#fff", 
+                fontSize: "11px", 
+                fontWeight: 500, 
+                color: "#8b5cf6", 
+                cursor: "pointer",
+                transition: "all 0.2s ease",
+                display: "flex",
+                alignItems: "center",
+                gap: "4px"
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.background = "#8b5cf6";
+                e.target.style.color = "white";
+                e.target.style.borderColor = "#8b5cf6";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.background = "#fff";
+                e.target.style.color = "#8b5cf6";
+                e.target.style.borderColor = "#e8eaed";
+              }}
+            >
+              Lihat Detail
+            </button>
           </div>
           <div style={{ padding: "16px 20px 12px" }}>
-            <TrendChart data={trend} color="#8b5cf6" height={200} label="anggota baru" />
-          </div>
-        </div>
-
-        {/* Top borrowers */}
-        <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
-          <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#fff7ed" }}>🏆</div>
-            <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Top Peminjam</div>
-          </div>
-          <div style={{ padding: "12px 16px" }}>
-            {topBorrowers.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "30px 0", color: "#8b92a5", fontSize: "13px" }}>Belum ada data</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {topBorrowers.slice(0, 8).map((u, i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px", borderRadius: "8px", background: "#f9fafb" }}>
-                    <div style={{ fontSize: "12px", ...getRankStyle(i), minWidth: "20px" }}>#{i + 1}</div>
-                    <div style={{ width: "30px", height: "30px", borderRadius: "50%", background: `hsl(${i * 47}, 65%, 55%)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700, color: "#fff", flexShrink: 0 }}>
-                      {getInitials(u.nama)}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "12.5px", fontWeight: 500, color: "#1a1d23", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.nama}</div>
-                      <div style={{ fontSize: "11px", color: "#8b92a5" }}>{u.nomor_anggota}</div>
-                    </div>
-                    <div style={{ fontSize: "13px", fontWeight: 700, color: "#2563eb", flexShrink: 0 }}>{u.total_pinjam}x</div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <TrendChart 
+              data={(() => {
+                // Smart data sampling based on period
+                const getSampledData = (data, period) => {
+                  if (!data || data.length === 0) return [];
+                  
+                  switch(period) {
+                    case '7':
+                      return data.slice(-7); // Daily data (7 points)
+                    case '30':
+                      return data.filter((_, i) => i % 7 === 0).slice(-5); // Weekly data (4-5 points)
+                    case '90':
+                      return data.filter((_, i) => i % 30 === 0).slice(-3); // Monthly data (3 points)
+                    case '365':
+                      return data.filter((_, i) => i % 30 === 0).slice(-12); // Monthly data (12 points)
+                    default:
+                      return data.slice(-7);
+                  }
+                };
+                return getSampledData(trend, period);
+              })()} 
+              color="#8b5cf6" 
+              height={200} 
+              label="anggota baru" 
+            />
           </div>
         </div>
       </div>
@@ -165,7 +201,7 @@ export default function LaporanPengguna() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
             <thead>
               <tr style={{ background: "#f9fafb" }}>
-                {["No", "Nama", "Email", "No. Anggota", "Status", "Koin", "Tgl Daftar", "Total Pinjam"].map((h, i) => (
+                {["No", "Anggota", "Email", "No. Anggota", "Status", "Koin", "Tgl Daftar", "Total Pinjam"].map((h, i) => (
                   <th key={i} style={{ padding: "10px 14px", textAlign: "left", fontSize: "11.5px", fontWeight: 600, color: "#6b7280", borderBottom: "1px solid #f3f4f6", whiteSpace: "nowrap" }}>{h}</th>
                 ))}
               </tr>
@@ -175,22 +211,92 @@ export default function LaporanPengguna() {
                 <tr><td colSpan={8} style={{ padding: "40px", textAlign: "center", color: "#8b92a5" }}>Memuat data...</td></tr>
               ) : recentMembers.length === 0 ? (
                 <tr><td colSpan={8} style={{ padding: "40px", textAlign: "center", color: "#8b92a5" }}>Tidak ada anggota baru pada periode ini</td></tr>
-              ) : recentMembers.map((r, i) => (
-                <tr key={i} style={{ borderBottom: "1px solid #f9fafb" }}>
-                  <td style={{ padding: "10px 14px", color: "#8b92a5" }}>{i + 1}</td>
-                  <td style={{ padding: "10px 14px", fontWeight: 500, color: "#1a1d23", whiteSpace: "nowrap" }}>{r.nama}</td>
-                  <td style={{ padding: "10px 14px", color: "#6b7280", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.email}</td>
-                  <td style={{ padding: "10px 14px", color: "#374151", whiteSpace: "nowrap" }}>{r.nomor_anggota}</td>
-                  <td style={{ padding: "10px 14px" }}>
-                    <span style={{ fontSize: "11px", padding: "2px 8px", borderRadius: "4px", background: r.status === 'active' ? "#f0fdf4" : "#fff1f2", color: r.status === 'active' ? "#16a34a" : "#ef4444", fontWeight: 500 }}>
-                      {r.status === 'active' ? 'Aktif' : 'Non-Aktif'}
-                    </span>
-                  </td>
-                  <td style={{ padding: "10px 14px", color: "#d97706", fontWeight: 500 }}>🪙 {r.koin}</td>
-                  <td style={{ padding: "10px 14px", color: "#6b7280", whiteSpace: "nowrap" }}>{r.tanggal_daftar}</td>
-                  <td style={{ padding: "10px 14px", fontWeight: 600, color: "#2563eb" }}>{r.total_pinjam}x</td>
-                </tr>
-              ))}
+              ) : recentMembers.map((r, i) => {
+                const getInitials = (name) => {
+                  if (!name) return '?';
+                  return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+                };
+                
+                const photoUrl = r.photo_profile;
+                const hasPhoto = photoUrl && photoUrl !== '' && photoUrl !== null && photoUrl !== 'null';
+                const fullPhotoUrl = hasPhoto ? (photoUrl.startsWith('http') ? photoUrl : `http://localhost:5000${photoUrl}`) : null;
+                
+                return (
+                  <tr key={i} style={{ borderBottom: "1px solid #f9fafb" }}>
+                    <td style={{ padding: "10px 14px", color: "#8b92a5" }}>{i + 1}</td>
+                    <td style={{ padding: "10px 14px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        {/* Avatar */}
+                        <div style={{ 
+                          width: "32px", 
+                          height: "32px", 
+                          borderRadius: "50%", 
+                          background: !hasPhoto ? `linear-gradient(135deg, ${['#3b82f6', '#10b981', '#8b5cf6', '#ec4899'][i % 4]}, ${['#1d4ed8', '#059669', '#7c3aed', '#db2777'][i % 4]})` : "#f3f4f6",
+                          display: "flex", 
+                          alignItems: "center", 
+                          justifyContent: "center", 
+                          fontSize: "11px", 
+                          fontWeight: 700, 
+                          color: hasPhoto ? "transparent" : "#fff",
+                          flexShrink: 0,
+                          border: "1px solid #e5e7eb",
+                          position: "relative",
+                          overflow: "hidden"
+                        }}>
+                          {hasPhoto ? (
+                            <img 
+                              src={fullPhotoUrl} 
+                              alt={r.nama}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                borderRadius: "50%"
+                              }}
+                              onError={(e) => {
+                                e.target.style.display = 'none';
+                                e.target.nextSibling.style.display = 'flex';
+                              }}
+                            />
+                          ) : null}
+                          
+                          <div style={{
+                            position: hasPhoto ? "absolute" : "static",
+                            top: 0,
+                            left: 0,
+                            width: "100%",
+                            height: "100%",
+                            display: hasPhoto ? "none" : "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            color: "#fff"
+                          }}>
+                            {getInitials(r.nama)}
+                          </div>
+                        </div>
+                        
+                        {/* Name */}
+                        <div>
+                          <div style={{ fontSize: "13px", fontWeight: 500, color: "#1a1d23" }}>{r.nama}</div>
+                          <div style={{ fontSize: "11px", color: "#8b92a5" }}>{r.nomor_anggota}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style={{ padding: "10px 14px", color: "#6b7280", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.email}</td>
+                    <td style={{ padding: "10px 14px", color: "#374151", whiteSpace: "nowrap" }}>{r.nomor_anggota}</td>
+                    <td style={{ padding: "10px 14px" }}>
+                      <span style={{ fontSize: "11px", padding: "2px 8px", borderRadius: "4px", background: r.status === 'active' ? "#f0fdf4" : "#fff1f2", color: r.status === 'active' ? "#16a34a" : "#ef4444", fontWeight: 500 }}>
+                        {r.status === 'active' ? 'Aktif' : 'Non-Aktif'}
+                      </span>
+                    </td>
+                    <td style={{ padding: "10px 14px", color: "#d97706", fontWeight: 500 }}>🪙 {r.koin}</td>
+                    <td style={{ padding: "10px 14px", color: "#6b7280", whiteSpace: "nowrap" }}>{r.tanggal_daftar}</td>
+                    <td style={{ padding: "10px 14px", fontWeight: 600, color: "#2563eb" }}>{r.total_pinjam}x</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

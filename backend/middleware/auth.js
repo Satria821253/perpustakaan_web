@@ -21,6 +21,9 @@ const authMiddleware = (req, res, next) => {
 
 const roleMiddleware = (...roles) => {
   return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "User tidak terautentikasi" });
+    }
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ message: "Akses ditolak" });
     }

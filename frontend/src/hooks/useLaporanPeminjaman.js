@@ -6,8 +6,12 @@ export function useLaporanPeminjaman() {
   const [period, setPeriod] = useState('30');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
-  const [stats, setStats] = useState({ total: 0, aktif: 0, selesai: 0, terlambat: 0 });
+  const [stats, setStats] = useState({ 
+    total: 0, aktif: 0, selesai: 0, terlambat: 0, online: 0, offline: 0,
+    totalTrend: 0, aktiveTrend: 0, selesaiTrend: 0, terlambatTrend: 0
+  });
   const [trendData, setTrendData] = useState([]);
+  const [topBorrowers, setTopBorrowers] = useState([]);
   const [rows, setRows] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalRows, setTotalRows] = useState(0);
@@ -19,14 +23,22 @@ export function useLaporanPeminjaman() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [statsRes, listRes] = await Promise.all([
+      const [statsRes, listRes, usersRes] = await Promise.all([
         fetch(`http://localhost:5000/api/borrowings/stats?period=${period}`),
-        fetch(`http://localhost:5000/api/borrowings/list?period=${period}&status=${statusFilter}&page=${page}&limit=15`)
+        fetch(`http://localhost:5000/api/borrowings/list?period=${period}&status=${statusFilter}&page=${page}&limit=15`),
+        fetch(`http://localhost:5000/api/users/report?period=${period}`)
       ]);
       const statsData = await statsRes.json();
       const listData = await listRes.json();
-      setStats(statsData.stats || { total: 0, aktif: 0, selesai: 0, terlambat: 0 });
+      const usersData = await usersRes.json();
+      
+      setStats(statsData.stats || { 
+        total: 0, aktif: 0, selesai: 0, terlambat: 0, online: 0, offline: 0,
+        totalTrend: 0, aktiveTrend: 0, selesaiTrend: 0, terlambatTrend: 0
+      });
       setTrendData(statsData.trend || []);
+      // Use topBorrowers from users endpoint that includes photo_profile
+      setTopBorrowers(usersData.topBorrowers || []);
       setRows(listData.rows || []);
       setTotalPages(listData.totalPages || 1);
       setTotalRows(listData.total || 0);
@@ -65,5 +77,9 @@ export function useLaporanPeminjaman() {
     doc.save(`laporan-peminjaman-${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
-  return { period, setPeriod, statusFilter, setStatusFilter, page, setPage, stats, trendData, rows, totalPages, totalRows, loading, exportExcel, exportPDF };
+  return { 
+    period, setPeriod, statusFilter, setStatusFilter, page, setPage, 
+    stats, trendData, topBorrowers, rows, 
+    totalPages, totalRows, loading, exportExcel, exportPDF 
+  };
 }
