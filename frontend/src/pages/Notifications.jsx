@@ -129,7 +129,7 @@ export default function Notifications() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>✅</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
             {notifications.length - unreadCount}
           </div>

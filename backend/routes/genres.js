@@ -7,7 +7,7 @@ const { authMiddleware } = require('../middleware/auth');
  * @swagger
  * /api/genres:
  *   get:
- *     summary: 📱 Mobile - Get List Genre
+ *     summary:  Mobile - Get List Genre
  *     description: Ambil daftar genre buku (Romance, Fantasy, Mystery, dll)
  *     tags: [Mobile - Books]
  *     parameters:

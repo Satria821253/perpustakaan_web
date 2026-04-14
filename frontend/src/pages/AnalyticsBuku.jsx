@@ -65,7 +65,7 @@ export default function AnalyticsBuku() {
           {/* Stats Row */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#eff6ff", fontSize: "18px" }}>📚</div>
+              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#eff6ff", fontSize: "18px" }}></div>
               <div>
                 <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.totalBooks?.toLocaleString()}</div>
                 <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Total Koleksi</div>
@@ -75,7 +75,7 @@ export default function AnalyticsBuku() {
               </div>
             </div>
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff7ed", fontSize: "18px" }}>🔥</div>
+              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff7ed", fontSize: "18px" }}></div>
               <div>
                 <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.borrowingsThisPeriod}</div>
                 <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Dipinjam Periode Ini</div>
@@ -86,7 +86,7 @@ export default function AnalyticsBuku() {
               </div>
             </div>
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", fontSize: "18px" }}>⭐</div>
+              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", fontSize: "18px" }}></div>
               <div>
                 <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.avgRating ? parseFloat(analytics.stats.avgRating).toFixed(1) : '0.0'}</div>
                 <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Rating Rata-rata</div>
@@ -94,7 +94,7 @@ export default function AnalyticsBuku() {
               </div>
             </div>
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff1f2", fontSize: "18px" }}>⚠️</div>
+              <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff1f2", fontSize: "18px" }}></div>
               <div>
                 <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>{analytics.stats.criticalStock}</div>
                 <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "2px" }}>Stok Kritis</div>
@@ -118,7 +118,7 @@ export default function AnalyticsBuku() {
               <div style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.5px", color: "#b0b7c3", fontWeight: 600, marginBottom: "6px" }}>Rating Tertinggi</div>
               <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>{analytics.topRated[0]?.judul || 'Belum ada data'}</div>
               <div style={{ fontSize: "11.5px", color: "#8b92a5", marginTop: "3px" }}>
-                {analytics.topRated[0] ? `${analytics.topRated[0].pengarang} · ⭐ ${analytics.topRated[0].rating} / 5.0` : 'Belum ada rating'}
+                {analytics.topRated[0] ? `${analytics.topRated[0].pengarang} ·  ${analytics.topRated[0].rating} / 5.0` : 'Belum ada rating'}
               </div>
             </div>
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "14px 16px" }}>
@@ -182,7 +182,7 @@ export default function AnalyticsBuku() {
             };
             
             const availableTrends = [
-              { title: "Tren Rating", icon: "⭐", bg: "#fffbeb", data: getSampledData(analytics.ratingTrend, period), color: "#d97706", label: "rating", route: "/dashboard/analytics-buku/rating" },
+              { title: "Tren Rating", icon: "", bg: "#fffbeb", data: getSampledData(analytics.ratingTrend, period), color: "#d97706", label: "rating", route: "/dashboard/analytics-buku/rating" },
               { title: "Tren Ulasan", icon: "💬", bg: "#f5f3ff", data: getSampledData(analytics.ulasanTrend, period), color: "#8b5cf6", label: "ulasan", route: "/dashboard/analytics-buku/ulasan" },
               { title: "Tren Baca", icon: "📖", bg: "#f0fdf4", data: getSampledData(analytics.bacaTrend, period), color: "#16a34a", label: "pembaca", route: "/dashboard/analytics-buku/baca" },
             ].filter(trend => trend.data && trend.data.length > 0);
@@ -190,7 +190,7 @@ export default function AnalyticsBuku() {
             if (availableTrends.length === 0) {
               return (
                 <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", padding: "40px", textAlign: "center", marginBottom: "16px" }}>
-                  <div style={{ fontSize: "48px", marginBottom: "16px", opacity: 0.6 }}>📈</div>
+                  <div style={{ fontSize: "48px", marginBottom: "16px", opacity: 0.6 }}></div>
                   <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1d23", marginBottom: "8px" }}>Belum Ada Data Trend</div>
                   <div style={{ fontSize: "13px", color: "#8b92a5" }}>Data trend akan muncul setelah ada aktivitas dalam periode yang dipilih</div>
                 </div>
@@ -250,7 +250,7 @@ export default function AnalyticsBuku() {
             {/* Kategori - BarChart */}
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
               <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#fff7ed" }}>📚</div>
+                <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#fff7ed" }}></div>
                 <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Distribusi Kategori</div>
               </div>
               <div style={{ padding: "16px 20px" }}>
@@ -281,7 +281,7 @@ export default function AnalyticsBuku() {
             {/* Genre - BarChart */}
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
               <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}>📊</div>
+                <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}></div>
                 <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Distribusi Genre</div>
               </div>
               <div style={{ padding: "16px 20px" }}>

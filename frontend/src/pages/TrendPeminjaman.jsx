@@ -54,9 +54,9 @@ export default function TrendPeminjaman() {
           </div>
           
           <div style={{ display: "flex", gap: "8px" }}>
-            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>🔄 Refresh</button>
-            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>📄 Export Excel</button>
-            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>📁 Export PDF</button>
+            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}> Refresh</button>
+            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>Export Excel</button>
+            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}> Export PDF</button>
             <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
               {PERIODS.map(p => (
                 <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -91,10 +91,10 @@ export default function TrendPeminjaman() {
             {/* Stats Grid */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "24px" }}>
               {[
-                { label: "Total Peminjaman", value: analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 0, icon: "📚", color: "#2563eb" },
-                { label: "Rata-rata Harian", value: Math.round((analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.monthlyTrend?.length || 1, 1)), icon: "📊", color: "#10b981" },
-                { label: "Puncak Tertinggi", value: Math.max(...(analytics.monthlyTrend?.map(d => d.total) || [0])), icon: "🔥", color: "#f59e0b" },
-                { label: "Puncak Terendah", value: Math.min(...(analytics.monthlyTrend?.map(d => d.total) || [0])), icon: "📉", color: "#8b92a5" },
+                { label: "Total Peminjaman", value: analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 0, icon: "", color: "#2563eb" },
+                { label: "Rata-rata Harian", value: Math.round((analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.monthlyTrend?.length || 1, 1)), icon: "", color: "#10b981" },
+                { label: "Puncak Tertinggi", value: Math.max(...(analytics.monthlyTrend?.map(d => d.total) || [0])), icon: "", color: "#f59e0b" },
+                { label: "Puncak Terendah", value: Math.min(...(analytics.monthlyTrend?.map(d => d.total) || [0])), icon: "", color: "#8b92a5" },
               ].map((stat, i) => (
                 <div key={i} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", padding: "20px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
@@ -127,11 +127,11 @@ export default function TrendPeminjaman() {
                 <h3 style={{ fontSize: "16px", fontWeight: 600, color: "#1a1d23", marginBottom: "16px" }}>Insight Peminjaman</h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <div style={{ padding: "16px", background: "#eff6ff", borderRadius: "8px", border: "1px solid #bfdbfe" }}>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#2563eb", marginBottom: "4px" }}>📈 Trend Positif</div>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#2563eb", marginBottom: "4px" }}> Trend Positif</div>
                     <div style={{ fontSize: "12px", color: "#1d4ed8" }}>Aktivitas peminjaman menunjukkan tren yang stabil dan konsisten</div>
                   </div>
                   <div style={{ padding: "16px", background: "#f0fdf4", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#16a34a", marginBottom: "4px" }}>📚 Engagement Tinggi</div>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#16a34a", marginBottom: "4px" }}> Engagement Tinggi</div>
                     <div style={{ fontSize: "12px", color: "#15803d" }}>Minat baca masyarakat terhadap koleksi perpustakaan sangat baik</div>
                   </div>
                   <div style={{ padding: "16px", background: "#fffbeb", borderRadius: "8px", border: "1px solid #fed7aa" }}>

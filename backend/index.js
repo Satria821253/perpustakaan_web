@@ -13,10 +13,14 @@ const favoritesRoutes = require("./routes/favorites");
 const reviewsRoutes = require("./routes/reviews");
 const notificationsRoutes = require("./routes/notifications");
 const challengesRoutes = require("./routes/challenges");
-const pointsRoutes = require("./routes/points");
+
+const koinRoutes = require("./routes/koin");
 const paymentsRoutes = require("./routes/payments");
 const dashboardRoutes = require("./routes/dashboard");
 const analyticsRoutes = require("./routes/analytics");
+
+// Import notification scheduler untuk ujikom (enhanced version)
+require('./jobs/notification-scheduler-enhanced');
 
 const app = express();
 const PORT = 5000;
@@ -39,10 +43,11 @@ app.use("/api/favorites", favoritesRoutes);
 app.use("/api/reviews", reviewsRoutes);
 app.use("/api/notifications", notificationsRoutes);
 app.use("/api/challenges", challengesRoutes);
-app.use("/api/points", pointsRoutes);
+app.use("/api/koin", koinRoutes);
 app.use("/api/payments", paymentsRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/analytics", analyticsRoutes);
+
 
 app.get("/", (req, res) => {
   res.json({ 
@@ -76,7 +81,7 @@ app.listen(PORT, () => {
       for (const b of borrowings) {
         let title, message;
         if (b.hari_tersisa === 0) {
-          title = '⚠️ Buku Harus Dikembalikan Hari Ini!';
+          title = ' Buku Harus Dikembalikan Hari Ini!';
           message = `"${b.judul}" harus dikembalikan hari ini.`;
         } else if (b.hari_tersisa === 1) {
           title = '⏰ Besok Jatuh Tempo!';

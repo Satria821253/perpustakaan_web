@@ -663,7 +663,13 @@ router.get("/stats/summary", async (req, res) => {
  */
 router.get("/", async (req, res) => {
   try {
-    const { kategori, genre, sort = 'newest', search, status, page = 1, limit = 20 } = req.query;
+const { kategori, genre, sort = 'newest', search, status, page = 1, limit = 20, include_deleted = 'false', include_borrow_status = 'false' } = req.query;
+
+
+    let deletedFilter = "b.deleted_at IS NULL";
+    if (include_deleted === 'true') {
+      deletedFilter = "1=1"; // Show all
+    }
     
     // Check if book has any genre relationships in new table
     let useNewTables = false;
@@ -686,7 +692,7 @@ router.get("/", async (req, res) => {
         LEFT JOIN categories c ON b.category_id = c.id 
         LEFT JOIN book_genres bg ON b.id = bg.book_id
         LEFT JOIN genres g ON bg.genre_id = g.id
-        WHERE b.status != 'rusak'
+        WHERE b.status != 'rusak' AND ${deletedFilter}
       `;
       
       if (kategori) {
@@ -703,7 +709,7 @@ router.get("/", async (req, res) => {
       query = `
         SELECT b.*, b.kategori as category_name, b.genre as genre_names
         FROM books b 
-        WHERE b.status != 'rusak'
+        WHERE b.status != 'rusak' AND ${deletedFilter}
       `;
       
       if (kategori) {
@@ -768,17 +774,41 @@ router.get("/", async (req, res) => {
     
     const [books] = await db.query(query, params);
     
-    // Count total
-    let countQuery, countParams = [];
-    
+// Add borrow_status LEFT JOIN if requested
+    let borrowJoin = '';
+    let borrowSelect = '';
+    if (include_borrow_status === 'true') {
+      borrowJoin = `
+        LEFT JOIN (
+          SELECT 
+            book_id,
+            COUNT(*) as active_count,
+            COALESCE(SUM(COALESCE(quantity,1)), 0) as active_qty,
+            CASE WHEN COUNT(*) > 0 THEN true ELSE false END as has_active_borrow
+          FROM borrowings 
+          WHERE status IN ('dipinjam', 'terlambat')
+          GROUP BY book_id
+        ) bs ON b.id = bs.book_id
+      `;
+      borrowSelect = `,
+        COALESCE(bs.has_active_borrow, false) as borrow_status_has_active_borrow,
+        COALESCE(bs.active_count, 0) as borrow_status_active_count,
+        COALESCE(bs.active_qty, 0) as borrow_status_active_qty
+      `;
+    }
+
+    // Main query with borrow join
     if (useNewTables) {
-      countQuery = `
-        SELECT COUNT(DISTINCT b.id) as total 
+      query = `
+        SELECT DISTINCT b.*, c.name as category_name` + borrowSelect + `,
+          GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as genre,
+          GROUP_CONCAT(DISTINCT g.id) as genre_ids
         FROM books b 
         LEFT JOIN categories c ON b.category_id = c.id 
         LEFT JOIN book_genres bg ON b.id = bg.book_id
         LEFT JOIN genres g ON bg.genre_id = g.id
-        WHERE b.status != 'rusak'
+      ` + borrowJoin + `
+        WHERE b.status != 'rusak' AND ${deletedFilter}
       `;
       
       if (kategori) {
@@ -1107,7 +1137,26 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ message: "Buku tidak ditemukan" });
     }
     
-    res.json({ book: books[0] });
+    const book = books[0];
+    
+    // Add borrow status for frontend
+    const [borrowStatus] = await db.query(`
+      SELECT 
+        COUNT(*) as active_count,
+        COALESCE(SUM(COALESCE(quantity,1)), 0) as active_qty
+      FROM borrowings 
+      WHERE book_id = ? AND status IN ('dipinjam', 'terlambat')
+    `, [req.params.id]);
+    
+    res.json({ 
+      book,
+      borrow_status: {
+        has_active_borrow: borrowStatus[0].active_count > 0,
+        active_count: borrowStatus[0].active_count,
+        active_qty: parseInt(borrowStatus[0].active_qty),
+        can_edit_stock: parseInt(book.stok) >= parseInt(borrowStatus[0].active_qty)
+      }
+    });
   } catch (error) {
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }
@@ -1168,6 +1217,38 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 
     const { judul, pengarang, penerbit, tahun_terbit, isbn, category_id, genre_id, deskripsi, stok, cover_image, preview_pdf, jumlah_halaman } = req.body;
+    
+    // ========== VALIDASI STOCK SAAT ADA PEMINJAMAN AKTIF ==========
+    if (stok !== undefined) {
+      // Get current stok for log
+      const [currentBook] = await db.query('SELECT stok FROM books WHERE id = ?', [req.params.id]);
+      const oldStok = currentBook[0]?.stok || 0;
+      
+      const [activeBorrowings] = await db.query(`
+        SELECT 
+          COUNT(*) as active_count,
+          COALESCE(SUM(COALESCE(quantity,1)), 0) as active_qty
+        FROM borrowings 
+        WHERE book_id = ? AND status IN ('dipinjam', 'terlambat')
+      `, [req.params.id]);
+      
+      const activeCount = activeBorrowings[0].active_count || 0;
+      const activeQty = parseInt(activeBorrowings[0].active_qty) || 0;
+      console.log(`🔍 DEBUG EDIT ${req.params.id}: OLD_STOK=${oldStok} → NEW_STOK=${stok}, ACTIVE_QTY=${activeQty} (${activeCount} pinjaman)`);
+      
+      if (activeCount > 0 && parseInt(stok) < activeQty) {
+        return res.status(400).json({
+          message: `⚠️ Stok minimal ${activeQty} untuk ${activeCount} peminjaman aktif (${activeQty} eksemplar).\nSaat ini ${stok} < ${activeQty}`,
+          active_borrowings: activeCount,
+          active_quantity: activeQty,
+          min_required_stock: activeQty,
+          suggestion: `Tambah stok fisik ${activeQty} atau tunggu return`
+        });
+      }
+      
+      console.log(`✅ UPDATE OK ${req.params.id}: ${oldStok} → ${stok}`);
+    }
+    // ==============================================================
     
     const updates = [];
     const values = [];
@@ -1247,28 +1328,57 @@ router.delete("/:id", authMiddleware, async (req, res) => {
       return res.status(403).json({ message: "Akses ditolak" });
     }
 
-    // Get book title before delete for audit log
-    const [bookData] = await db.query("SELECT judul FROM books WHERE id = ?", [req.params.id]);
+    // Cek active borrowings - BLOCK DELETE jika ada peminjaman
+    const [activeBorrowings] = await db.query(`
+      SELECT COUNT(*) as active_count
+      FROM borrowings 
+      WHERE book_id = ? AND status IN ('dipinjam', 'terlambat')
+    `, [req.params.id]);
     
-    await db.query("DELETE FROM books WHERE id = ?", [req.params.id]);
+    if (activeBorrowings[0].active_count > 0) {
+      return res.status(400).json({
+        message: `❌ Tidak bisa hapus buku! Ada peminjaman aktif.`,
+        active_borrowings: activeBorrowings[0].active_count,
+        suggestion: 'Tunggu semua peminjaman selesai atau soft delete saja'
+      });
+    }
+
+    // Get book title before soft delete for audit log
+    const [bookData] = await db.query("SELECT judul FROM books WHERE id = ? AND deleted_at IS NULL", [req.params.id]);
+    
+    if (bookData.length === 0) {
+      return res.status(404).json({ message: "Buku tidak ditemukan atau sudah dihapus" });
+    }
+    
+    const reason = req.body.reason || 'Dihapus oleh admin';
+    
+    // SOFT DELETE: Preserve history
+    await db.query(
+      "UPDATE books SET deleted_at = NOW(), status = 'deleted', deleted_reason = ? WHERE id = ?",
+      [reason, req.params.id]
+    );
     
     // Log audit
     try {
-      if (bookData.length > 0) {
-        await db.query(
-          "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'delete', 'books', ?, ?)",
-          [req.user.id, req.params.id, bookData[0].judul]
-        );
-      }
+      await db.query(
+        "INSERT INTO audit_logs (user_id, action, table_name, record_id, description) VALUES (?, 'soft_delete', 'books', ?, ?)",
+        [req.user.id, req.params.id, `${bookData[0].judul} (${reason})`]
+      );
     } catch (logError) {
       console.log('Audit log error:', logError);
     }
     
-    res.json({ message: "Buku berhasil dihapus" });
+    res.json({ 
+      message: "Buku berhasil dihapus (soft delete)", 
+      book_title: bookData[0].judul,
+      reason: reason,
+      note: "Riwayat peminjaman tetap aman!"
+    });
   } catch (error) {
     res.status(500).json({ message: "Terjadi kesalahan", error: error.message });
   }
 });
+
 
 /**
  * @swagger

@@ -14,7 +14,8 @@ export default function LaporanPeminjaman() {
   const {
     period, setPeriod, statusFilter, setStatusFilter,
     page, setPage, stats, trendData, rows, topBorrowers,
-    totalPages, totalRows, loading, exportExcel, exportPDF
+    totalPages, totalRows, loading, exportExcel, exportPDF,
+    refreshData
   } = useLaporanPeminjaman();
 
   // Derived data untuk chart tambahan
@@ -56,12 +57,14 @@ export default function LaporanPeminjaman() {
           <p style={{ fontSize: "13px", color: "#8b92a5", margin: 0 }}>Data dan tren peminjaman buku perpustakaan.</p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
+          <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>Refresh</button>
           <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>
             Export Excel
           </button>
           <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>
             Export PDF
           </button>
+
           <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
             {[{ label: '7 Hari', value: '7' }, { label: '1 Bulan', value: '30' }, { label: '3 Bulan', value: '90' }, { label: '1 Tahun', value: '365' }].map((p) => (
               <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -354,7 +357,7 @@ export default function LaporanPeminjaman() {
           {/* Status Distribution */}
           <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
             <div style={{ padding: "20px 24px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "36px", height: "36px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "#f0fdf4" }}>📊</div>
+              <div style={{ width: "36px", height: "36px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "#f0fdf4" }}></div>
               <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1d23" }}>Distribusi Status</div>
             </div>
             <div style={{ padding: "20px 24px" }}>
@@ -373,7 +376,7 @@ export default function LaporanPeminjaman() {
           {/* Channel Distribution */}
           <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
             <div style={{ padding: "20px 24px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "12px" }}>
-              <div style={{ width: "36px", height: "36px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "#eff6ff" }}>📱</div>
+              <div style={{ width: "36px", height: "36px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "#eff6ff" }}></div>
               <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1d23" }}>Kanal Peminjaman</div>
             </div>
             <div style={{ padding: "20px 24px" }}>
@@ -437,7 +440,7 @@ export default function LaporanPeminjaman() {
       <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}>📋</div>
+            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}></div>
             <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>
               Riwayat Peminjaman
               <span style={{ fontSize: "12px", fontWeight: 400, color: "#8b92a5", marginLeft: "8px" }}>({totalRows} data)</span>

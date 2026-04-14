@@ -32,10 +32,10 @@ async function setupCoinConfig() {
 
     // Verifikasi
     const [rows] = await connection.execute('SELECT * FROM coin_config LIMIT 1');
-    console.log('✅ Coin Config:', rows[0]);
+    console.log(' Coin Config:', rows[0]);
     
     console.log('🎉 Setup selesai! 1 koin = Rp 1.000');
-    console.log('🔄 Jalankan: cd backend && npm start');
+    console.log(' Jalankan: cd backend && npm start');
   } catch (error) {
     console.error('❌ Error:', error.message);
   } finally {

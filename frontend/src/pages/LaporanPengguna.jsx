@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import TrendChart from "../components/charts/TrendChart";
@@ -15,10 +16,16 @@ export default function LaporanPengguna() {
   });
   const [loading, setLoading] = useState(true);
 
+  const refreshData = useCallback(() => {
+    fetchData();
+  }, [fetchData]);
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`http://localhost:5000/api/users/report?period=${period}`);
+
+
       const result = await response.json();
       setData(result);
     } catch (error) {
@@ -87,8 +94,10 @@ export default function LaporanPengguna() {
           <p style={{ fontSize: "13px", color: "#8b92a5", margin: 0 }}>Data dan statistik anggota perpustakaan.</p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
-          <button onClick={exportCSV} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>📊 Export Excel</button>
-          <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>📄 Export PDF</button>
+          <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>Refresh</button>
+          <button onClick={exportCSV} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}> Export Excel</button>
+          <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>Export PDF</button>
+
           <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
             {[{ label: '7 Hari', value: '7' }, { label: '1 Bulan', value: '30' }, { label: '3 Bulan', value: '90' }, { label: '1 Tahun', value: '365' }].map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -105,10 +114,10 @@ export default function LaporanPengguna() {
       {/* Stats */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
         {[
-          { label: "Total Anggota", value: stats.totalAnggota, icon: "👥", bg: "#eff6ff" },
-          { label: "Anggota Aktif",  value: stats.aktif,        icon: "✅", bg: "#f0fdf4" },
+          { label: "Total Anggota", value: stats.totalAnggota, icon: "", bg: "#eff6ff" },
+          { label: "Anggota Aktif",  value: stats.aktif,        icon: "", bg: "#f0fdf4" },
           { label: "Non-Aktif",      value: stats.nonAktif,     icon: "⛔", bg: "#fff1f2" },
-          { label: "Baru Periode Ini", value: stats.baru,       icon: "🆕", bg: "#fff7ed" },
+          { label: "Baru Periode Ini", value: stats.baru,       icon: "", bg: "#fff7ed" },
         ].map((s, i) => (
           <div key={i} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
             <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: s.bg, fontSize: "18px" }}>{s.icon}</div>
@@ -125,7 +134,7 @@ export default function LaporanPengguna() {
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
           <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}>📈</div>
+              <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}></div>
               <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Tren Pendaftaran Anggota</div>
             </div>
             <button 
@@ -191,7 +200,7 @@ export default function LaporanPengguna() {
       {/* Members table */}
       <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}>👤</div>
+          <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}></div>
           <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>
             Anggota Baru Periode Ini
             <span style={{ fontSize: "12px", fontWeight: 400, color: "#8b92a5", marginLeft: "8px" }}>({recentMembers.length} data)</span>

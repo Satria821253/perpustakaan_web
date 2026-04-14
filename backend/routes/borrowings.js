@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
-const { sendNotification } = require('../config/fcm');
+const { sendCompleteNotification } = require('../utils/fcm-universal');
+const { hitungDenda } = require('../utils/denda-calculator');
 
 // ============================================
 // VALIDASI PEMINJAMAN
@@ -71,11 +72,11 @@ router.get('/list', async (req, res) => {
               DATE_FORMAT(b.tanggal_pinjam, '%d %b %Y') as tanggal_pinjam,
               DATE_FORMAT(b.tanggal_kembali, '%d %b %Y') as tanggal_kembali,
               DATE_FORMAT(b.tanggal_dikembalikan, '%d %b %Y') as tanggal_dikembalikan,
-              u.nama as anggota, bk.judul
+             u.nama as anggota, COALESCE(bk.judul, '[BUKU DIHAPUS]') as book_judul, bk.cover_image
        FROM borrowings b
        JOIN anggota a ON b.anggota_id = a.id
        JOIN users u ON a.user_id = u.id
-       JOIN books bk ON b.book_id = bk.id
+       LEFT JOIN books bk ON b.book_id = bk.id
        ${where} ORDER BY b.tanggal_pinjam DESC LIMIT ? OFFSET ?`,
       [...params, parseInt(limit), offset]
     );
@@ -232,13 +233,15 @@ router.post('/borrow-offline', authMiddleware, async (req, res) => {
       [borrowing_id]
     );
 
-    // Insert notifikasi
-    await connection.query(
-      'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "info")',
-      [user_id, 'Peminjaman Berhasil', `${qty} stock buku "${book[0].judul}" berhasil dipinjam. Kembalikan sebelum ${durasi} hari.`]
-    );
-
     await connection.commit();
+
+    // FCM: notifikasi peminjaman offline
+    await sendCompleteNotification(user_id, 'borrowing_offline', {
+      borrowing_id: borrowing_id.toString(),
+      book_title: book[0].judul,
+      quantity: qty.toString(),
+      duration_days: durasi.toString()
+    });
 
     res.json({
       message: 'Peminjaman berhasil',
@@ -277,7 +280,7 @@ router.post('/borrow-online', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/reservations:
  *   get:
- *     summary: 📱 Mobile - Get List Reservasi
+ *     summary:  Mobile - Get List Reservasi
  *     description: Anggota melihat daftar reservasi (kode BRW) yang pernah dibuat
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -432,6 +435,13 @@ router.post('/cancel-reservation/:id', authMiddleware, async (req, res) => {
       [id]
     );
 
+    // FCM: notifikasi reservasi dibatalkan
+    const [bookInfo] = await db.query('SELECT judul FROM books WHERE id = ?', [r.book_id]);
+    await sendCompleteNotification(r.user_id, 'reservation_cancelled', {
+      reservation_id: id.toString(),
+      book_title: bookInfo[0]?.judul || ''
+    });
+
     res.json({ message: 'Reservasi berhasil dibatalkan' });
 
   } catch (error) {
@@ -447,7 +457,7 @@ router.post('/cancel-reservation/:id', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/borrowings:
  *   get:
- *     summary: 📱 Mobile - Get List Peminjaman
+ *     summary:  Mobile - Get List Peminjaman
  *     description: Anggota melihat riwayat peminjaman (aktif & selesai)
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -581,8 +591,9 @@ router.get('/borrowings/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
 
+
     const [borrowing] = await db.query(
-      `SELECT b.*, 
+      `SELECT b.*, b.quantity,
               u.nama as user_nama, a.nomor_anggota, u.email, a.no_telepon,
               bk.judul as book_judul, bk.cover_image, bk.pengarang, bk.rating, bk.total_rating, bk.total_dipinjam as book_total_dipinjam,
               c.name as category_name,
@@ -603,6 +614,7 @@ router.get('/borrowings/:id', authMiddleware, async (req, res) => {
        GROUP BY b.id`,
       [id]
     );
+
 
     if (!borrowing[0]) {
       return res.status(404).json({ error: 'Peminjaman tidak ditemukan' });
@@ -702,7 +714,7 @@ router.post('/return-offline', authMiddleware, async (req, res) => {
       [borrowing_id]
     );
 
-    // ✅ BONUS KOIN: Kembalikan tepat waktu
+    //  BONUS KOIN: Kembalikan tepat waktu
     let koinEarned = 0;
     if (daysLate === 0) {
       const [koinSettings] = await connection.query(
@@ -728,14 +740,31 @@ router.post('/return-offline', authMiddleware, async (req, res) => {
         [borrowing_id, `Bonus +${koinEarned} koin (kembalikan tepat waktu)`]
       );
 
-      // Insert notifikasi
-      await connection.query(
-        'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "info")',
-        [anggota[0].user_id, 'Bonus Koin!', `Selamat! Anda mendapat +${koinEarned} koin karena mengembalikan buku tepat waktu.`]
-      );
     }
 
     await connection.commit();
+
+    // Get user_id untuk FCM
+    const [anggotaForFcm] = await db.query('SELECT user_id FROM anggota WHERE id = ?', [b.anggota_id]);
+    const returnUserId = anggotaForFcm[0]?.user_id;
+
+    if (returnUserId) {
+      // FCM: notifikasi pengembalian offline (termasuk info koin jika dapat)
+      const [bookInfo] = await db.query('SELECT judul FROM books WHERE id = ?', [b.book_id]);
+      await sendCompleteNotification(returnUserId, 'return_offline', {
+        borrowing_id: borrowing_id.toString(),
+        book_title: bookInfo[0]?.judul || '',
+        koin_earned: koinEarned.toString()
+      });
+
+      // FCM tambahan khusus koin jika dapat bonus
+      if (koinEarned > 0) {
+        await sendCompleteNotification(returnUserId, 'koin_earned', {
+          amount: koinEarned.toString(),
+          reason: 'Kembalikan buku tepat waktu'
+        });
+      }
+    }
 
     res.json({
       message: 'Pengembalian berhasil',
@@ -821,7 +850,7 @@ router.delete('/borrowings/:id', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/extension-request:
  *   post:
- *     summary: 📱 Mobile - Request Perpanjangan Peminjaman
+ *     summary:  Mobile - Request Perpanjangan Peminjaman
  *     description: Anggota request perpanjangan 7/14/21 hari (max 3x perpanjangan = 21 hari total)
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -1086,7 +1115,9 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
          tanggal_kembali = DATE_ADD(tanggal_kembali, INTERVAL ? DAY),
          diperpanjang = TRUE,
          jumlah_perpanjangan = jumlah_perpanjangan + ?,
-         durasi_perpanjangan = durasi_perpanjangan + ?
+         durasi_perpanjangan = durasi_perpanjangan + ?,
+         denda = 0,
+         denda_dibayar = FALSE
          WHERE id = ?`,
         [durasi, perpanjanganTerpakai, durasi, req_data.borrowing_id]
       );
@@ -1109,7 +1140,7 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
         [
           borrowingData.user_id,
           'perpanjang_approved',
-          '✅ Perpanjangan Disetujui',
+          ' Perpanjangan Disetujui',
           `Perpanjangan buku "${borrowingData.book_judul}" selama ${durasi} hari telah disetujui`,
           false
         ]
@@ -1118,23 +1149,12 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
       await connection.commit();
 
       // Kirim FCM push notification (setelah commit)
-      if (borrowingData.fcm_token) {
-        // Get new return date
-        const [updatedBorrowing] = await db.query('SELECT tanggal_kembali FROM borrowings WHERE id = ?', [req_data.borrowing_id]);
-        await sendNotification(
-          borrowingData.fcm_token,
-          'Perpanjangan Disetujui ✅',
-          `Perpanjangan buku ${borrowingData.book_judul} sebanyak ${durasi} hari telah disetujui.`,
-          {
-            type: 'extension_approved',
-            borrowing_id: String(req_data.borrowing_id),
-            extension_id: String(id),
-            book_title: borrowingData.book_judul,
-            duration_days: String(durasi),
-            new_return_date: updatedBorrowing[0]?.tanggal_kembali?.toISOString?.().split('T')[0] || ''
-          }
-        );
-      }
+      await sendCompleteNotification(borrowingData.user_id, 'extension_approved', {
+        borrowing_id: req_data.borrowing_id.toString(),
+        extension_id: id.toString(),
+        book_title: borrowingData.book_judul,
+        duration_days: durasi.toString()
+      });
 
       res.json({
         message: 'Perpanjangan berhasil disetujui',
@@ -1184,20 +1204,12 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
       await connection.commit();
 
       // Kirim FCM push notification (setelah commit)
-      if (borrowingData.fcm_token) {
-        await sendNotification(
-          borrowingData.fcm_token,
-          'Perpanjangan Ditolak ❌',
-          `Perpanjangan buku ${borrowingData.book_judul} ditolak. ${rejection_reason}`,
-          {
-            type: 'extension_denied',
-            borrowing_id: String(req_data.borrowing_id),
-            extension_id: String(id),
-            book_title: borrowingData.book_judul,
-            reason: rejection_reason
-          }
-        );
-      }
+      await sendCompleteNotification(borrowingData.user_id, 'extension_denied', {
+        borrowing_id: req_data.borrowing_id.toString(),
+        extension_id: id.toString(),
+        book_title: borrowingData.book_judul,
+        reason: rejection_reason
+      });
 
       res.json({ message: 'Request perpanjangan ditolak' });
     }
@@ -1218,7 +1230,7 @@ router.post('/extension-approve/:id', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/pay-fine-before-return:
  *   post:
- *     summary: 📱 Mobile - Bayar Denda Sebelum Generate Kode Pengembalian
+ *     summary:  Mobile - Bayar Denda Sebelum Generate Kode Pengembalian
  *     description: Bayar denda keterlambatan via koin/e-wallet sebelum generate kode pengembalian
  *     tags: [Mobile - Payments]
  *     security:
@@ -1328,10 +1340,10 @@ router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
 
     // Jika bayar dengan koin, cek saldo
     if (payment_method === 'koin') {
-      const [anggota] = await db.query('SELECT coins FROM anggota WHERE user_id = ?', [user_id]);
-      if (!anggota[0] || anggota[0].coins < totalDenda) {
+      const [anggota] = await db.query('SELECT koin FROM anggota WHERE user_id = ?', [user_id]);
+      if (!anggota[0] || anggota[0].koin < totalDenda) {
         return res.status(400).json({ 
-          error: `Koin tidak cukup. Saldo: ${anggota[0]?.coins || 0}, Denda: ${totalDenda}` 
+          error: `Koin tidak cukup. Saldo: ${anggota[0]?.koin || 0}, Denda: ${totalDenda}` 
         });
       }
     }
@@ -1347,7 +1359,7 @@ router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
     // Jika bayar dengan koin, kurangi saldo
     if (payment_method === 'koin') {
       await connection.query(
-        'UPDATE anggota SET coins = coins - ? WHERE user_id = ?',
+        'UPDATE anggota SET koin = koin - ? WHERE user_id = ?',
         [totalDenda, user_id]
       );
     }
@@ -1377,22 +1389,12 @@ router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
     await connection.commit();
 
     // FCM: payment_success
-    const [userFcmPay] = await db.query('SELECT fcm_token FROM users WHERE id = ?', [user_id]);
-    if (userFcmPay[0]?.fcm_token) {
-      const { sendNotification } = require('../config/fcm');
-      await sendNotification(
-        userFcmPay[0].fcm_token,
-        'Pembayaran Berhasil ✅',
-        `Pembayaran denda sebesar Rp ${totalDenda.toLocaleString('id')} berhasil diproses.`,
-        {
-          type: 'payment_success',
-          payment_id: String(transactionId || ''),
-          borrowing_id: String(borrowing_id),
-          amount: String(totalDenda),
-          payment_method
-        }
-      );
-    }
+    await sendCompleteNotification(user_id, 'payment_success', {
+      payment_id: transactionId || '',
+      borrowing_id: borrowing_id.toString(),
+      amount: totalDenda.toString(),
+      payment_method
+    });
 
     res.json({
       message: 'Pembayaran denda berhasil. Sekarang bisa generate kode pengembalian.',
@@ -1420,7 +1422,7 @@ router.post('/pay-fine-before-return', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/return-codes:
  *   get:
- *     summary: 📱 Mobile - Get List Kode Pengembalian (RTN)
+ *     summary:  Mobile - Get List Kode Pengembalian (RTN)
  *     description: Anggota melihat riwayat kode pengembalian yang pernah dibuat
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -1577,7 +1579,7 @@ router.get('/return-codes/:code', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/generate-return-code:
  *   post:
- *     summary: 📱 Mobile - Generate Kode Pengembalian (RTN)
+ *     summary:  Mobile - Generate Kode Pengembalian (RTN)
  *     description: Anggota generate kode RTN-YYYYMMDD-XXX untuk pengembalian buku. Jika ada denda, bisa pilih bayar online atau di perpustakaan.
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -1684,7 +1686,7 @@ router.post('/generate-return-code', authMiddleware, async (req, res) => {
     const dendaPerHari = parseInt(dendaSettings[0]?.setting_value || 1000);
     const estimasiDenda = daysLate * dendaPerHari;
 
-    // ✅ LOGIKA BARU: Cek preferensi pembayaran
+    //  LOGIKA BARU: Cek preferensi pembayaran
     if (estimasiDenda > 0 && !b.denda_dibayar) {
       
       if (payment_preference === 'online') {
@@ -1740,11 +1742,15 @@ router.post('/generate-return-code', authMiddleware, async (req, res) => {
     // Expires in 24 hours
     const expiresAt = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
-    // Insert kode
+// Insert kode dengan quantity dari borrowings
+    const [borrowingQty] = await db.query('SELECT quantity FROM borrowings WHERE id = ?', [borrowing_id]);
+    const qty = borrowingQty[0]?.quantity || 1;
     await db.query(
-      'INSERT INTO return_codes (borrowing_id, code, status, expires_at) VALUES (?, ?, "active", ?)',
-      [borrowing_id, code, expiresAt]
+      'INSERT INTO return_codes (borrowing_id, code, status, expires_at, quantity) VALUES (?, ?, "active", ?, ?)',
+      [borrowing_id, code, expiresAt, qty]
     );
+    
+    response.quantity = qty;
 
     // Response berbeda tergantung ada denda atau tidak
     const response = {
@@ -1789,8 +1795,10 @@ router.get('/verify-return-code/:code', authMiddleware, async (req, res) => {
     }
 
     // Get kode data
+
     const [returnCode] = await db.query(
-      `SELECT rc.id, rc.code, rc.status, rc.expires_at, rc.borrowing_id,
+
+      `SELECT rc.id, rc.code, rc.status, rc.expires_at, rc.borrowing_id, COALESCE(rc.quantity, b.quantity, 1) as quantity,
               b.status as borrowing_status, b.denda_dibayar,
               a.user_id, u.photo_profile,
               u.nama as user_nama, a.nomor_anggota,
@@ -1804,8 +1812,10 @@ router.get('/verify-return-code/:code', authMiddleware, async (req, res) => {
        JOIN users u ON a.user_id = u.id
        JOIN books bk ON b.book_id = bk.id
        WHERE rc.code = ?`,
+
       [code]
     );
+
 
     if (!returnCode[0]) {
       return res.status(404).json({ message: 'Kode tidak ditemukan' });
@@ -1835,11 +1845,13 @@ router.get('/verify-return-code/:code', authMiddleware, async (req, res) => {
     const dendaPerHari = parseInt(dendaSettings[0]?.setting_value || 1000);
     const totalDenda = rc.days_late * dendaPerHari;
 
+
     res.json({
       user_nama: rc.user_nama,
       nomor_anggota: rc.nomor_anggota,
       photo_profile: rc.photo_profile,
       book_judul: rc.book_judul,
+      quantity: rc.quantity,
       book_id: rc.book_id,
       cover_image: rc.cover_image,
       tanggal_pinjam: rc.tanggal_pinjam,
@@ -1848,6 +1860,7 @@ router.get('/verify-return-code/:code', authMiddleware, async (req, res) => {
       denda: totalDenda,
       denda_dibayar: rc.denda_dibayar
     });
+
 
   } catch (error) {
     console.error('Verify return code error:', error);
@@ -2012,7 +2025,7 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
     const dendaPerHari = parseInt(dendaSettings[0]?.setting_value || 1000);
     const totalDenda = daysLate * dendaPerHari;
 
-    // ✅ LOGIKA BARU: Handle pembayaran denda
+    //  LOGIKA BARU: Handle pembayaran denda
     let paymentLocation = 'none';
     let actualPaymentMethod = 'none';
     
@@ -2044,20 +2057,20 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
         // Jika bayar dengan koin, cek saldo
         if (payment_method === 'koin') {
           const [anggota] = await connection.query(
-            'SELECT coins FROM anggota WHERE user_id = ?', 
+            'SELECT koin FROM anggota WHERE user_id = ?', 
             [rc.user_id]
           );
           
-          if (!anggota[0] || anggota[0].coins < totalDenda) {
+          if (!anggota[0] || anggota[0].koin < totalDenda) {
             await connection.rollback();
             return res.status(400).json({ 
-              error: `Koin tidak cukup. Saldo: ${anggota[0]?.coins || 0}, Denda: ${totalDenda}` 
+              error: `Koin tidak cukup. Saldo: ${anggota[0]?.koin || 0}, Denda: ${totalDenda}` 
             });
           }
 
           // Kurangi saldo koin
           await connection.query(
-            'UPDATE anggota SET coins = coins - ? WHERE user_id = ?',
+            'UPDATE anggota SET koin = koin - ? WHERE user_id = ?',
             [totalDenda, rc.user_id]
           );
         }
@@ -2103,12 +2116,13 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
       [kondisi_buku || 'baik', totalDenda, petugas_id, rc.borrowing_id]
     );
 
-    // Update stok buku sesuai quantity
+// Update stok buku sesuai quantity dari return_codes
     const qty = rc.quantity || 1;
     await connection.query(
       'UPDATE books SET stok = stok + ?, total_dipinjam = total_dipinjam - ? WHERE id = ?',
       [qty, qty, rc.book_id]
     );
+    console.log(`📦 Mengembalikan ${qty} stock buku ID ${rc.book_id}`);
 
     // Update kode status
     await connection.query(
@@ -2122,7 +2136,7 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
       [rc.borrowing_id, `Pengembalian dengan kode ${code} oleh petugas`]
     );
 
-    // ✅ BONUS KOIN: Kembalikan tepat waktu
+    //  BONUS KOIN: Kembalikan tepat waktu
     let koinEarned = 0;
     if (daysLate === 0) {
       const [koinSettings] = await connection.query(
@@ -2147,29 +2161,24 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
         [rc.borrowing_id, `Bonus +${koinEarned} koin (kembalikan tepat waktu)`]
       );
 
-      // Insert notifikasi
-      await connection.query(
-        'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "info")',
-        [rc.user_id, 'Bonus Koin!', `Selamat! Anda mendapat +${koinEarned} koin karena mengembalikan buku tepat waktu.`]
-      );
     }
 
     await connection.commit();
 
     // FCM: Kirim notifikasi ke Flutter
-    if (rc.fcm_token) {
-      await sendNotification(
-        rc.fcm_token,
-        'Pengembalian Berhasil ✅',
-        `Buku ${rc.book_judul} telah berhasil dikembalikan. Terima kasih!`,
-        {
-          type: 'return_success',
-          borrowing_id: String(rc.borrowing_id),
-          book_title: rc.book_judul,
-          return_date: new Date().toISOString().split('T')[0],
-          koin_earned: String(koinEarned)
-        }
-      );
+    await sendCompleteNotification(rc.user_id, 'return_success', {
+      borrowing_id: rc.borrowing_id.toString(),
+      book_title: rc.book_judul,
+      return_date: new Date().toISOString().split('T')[0],
+      koin_earned: koinEarned.toString()
+    });
+
+    // FCM tambahan khusus koin jika dapat bonus
+    if (koinEarned > 0) {
+      await sendCompleteNotification(rc.user_id, 'koin_earned', {
+        amount: koinEarned.toString(),
+        reason: 'Kembalikan buku tepat waktu'
+      });
     }
 
     res.json({
@@ -2208,7 +2217,7 @@ router.post('/process-return-code', authMiddleware, async (req, res) => {
  * @swagger
  * /api/borrowings/reserve-book:
  *   post:
- *     summary: 📱 Mobile - Reservasi Buku (Generate Kode BRW)
+ *     summary:  Mobile - Reservasi Buku (Generate Kode BRW)
  *     description: Anggota reservasi buku via mobile, sistem generate kode BRW-YYYYMMDD-XXX yang berlaku 24 jam
  *     tags: [Mobile - Borrowings]
  *     security:
@@ -2337,13 +2346,14 @@ router.post('/reserve-book', authMiddleware, async (req, res) => {
       [user_id, book_id, code, expiresAt, qty]
     );
 
-    // Insert notifikasi
-    await connection.query(
-      'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "info")',
-      [user_id, 'Reservasi Berhasil', `${qty} stock buku "${book[0].judul}" berhasil direservasi. Ambil di perpustakaan sebelum ${expiresAt.toLocaleString('id-ID')}`]
-    );
-
     await connection.commit();
+
+    // FCM: notifikasi reservasi berhasil
+    await sendCompleteNotification(user_id, 'reservation_created', {
+      book_title: book[0].judul,
+      quantity: qty.toString(),
+      code
+    });
 
     res.json({
       message: 'Reservasi berhasil',
@@ -2411,7 +2421,7 @@ router.post('/verify-reservation', authMiddleware, async (req, res) => {
       return res.status(400).json({ error: 'Reservasi sudah dibatalkan' });
     }
 
-    // ✅ VALIDASI PEMINJAMAN USER
+    //  VALIDASI PEMINJAMAN USER
     const validation = await validateBorrow(r.user_id);
     if (!validation.allowed) {
       return res.status(400).json({ error: validation.reason });
@@ -2539,12 +2549,6 @@ router.post('/confirm-reservation', authMiddleware, async (req, res) => {
       [borrowing_id, `Konfirmasi reservasi ${code} oleh petugas`]
     );
 
-    // Insert notifikasi
-    await connection.query(
-      'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "info")',
-      [r.user_id, 'Peminjaman Dikonfirmasi', `${qty} stock buku "${book[0].judul}" berhasil dipinjam. Kembalikan sebelum ${durasi} hari.`]
-    );
-
     // Tambah koin untuk peminjaman buku
     const [koinSettings] = await connection.query(
       'SELECT setting_value FROM settings WHERE setting_key = "koin_pinjam_buku"'
@@ -2556,19 +2560,18 @@ router.post('/confirm-reservation', authMiddleware, async (req, res) => {
     await connection.commit();
 
     // FCM: Kirim notifikasi ke Flutter
-    const [userFcm] = await db.query('SELECT fcm_token FROM users WHERE id = ?', [r.user_id]);
-    if (userFcm[0]?.fcm_token) {
-      await sendNotification(
-        userFcm[0].fcm_token,
-        'Peminjaman Disetujui ✅',
-        `Peminjaman buku ${book[0].judul} telah disetujui. Silakan ambil di perpustakaan.`,
-        {
-          type: 'borrowing_approved',
-          borrowing_id: String(borrowing_id),
-          book_id: String(r.book_id),
-          book_title: book[0].judul
-        }
-      );
+    await sendCompleteNotification(r.user_id, 'borrowing_approved', {
+      borrowing_id: borrowing_id.toString(),
+      book_id: r.book_id.toString(),
+      book_title: book[0].judul
+    });
+
+    // FCM tambahan untuk koin yang didapat
+    if (koin > 0) {
+      await sendCompleteNotification(r.user_id, 'koin_earned', {
+        amount: koin.toString(),
+        reason: 'Meminjam buku'
+      });
     }
 
     res.json({

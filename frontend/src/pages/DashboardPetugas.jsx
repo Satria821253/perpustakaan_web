@@ -137,7 +137,7 @@ export default function DashboardPetugas() {
                       ) : r.status === 'rejected' ? (
                         <Chip color="red">✗ Ditolak</Chip>
                       ) : r.hasDenda ? (
-                        <span style={{ display: "inline-flex", padding: "3px 8px", borderRadius: 5, fontSize: 11, fontWeight: 600, background: "#fff1f2", color: "#ef4444" }}>⚠️ Denda</span>
+                        <span style={{ display: "inline-flex", padding: "3px 8px", borderRadius: 5, fontSize: 11, fontWeight: 600, background: "#fff1f2", color: "#ef4444" }}> Denda</span>
                       ) : (
                         <span style={{ fontSize: 11, color: "#8b92a5" }}>—</span>
                       )}

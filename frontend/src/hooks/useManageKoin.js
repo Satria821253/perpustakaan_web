@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const API_BASE_URL = 'http://localhost:5000/api';
@@ -19,33 +19,31 @@ export const useManageKoin = () => {
   const [isAddingCoins, setIsAddingCoins] = useState(false);
   const [isDeductingCoins, setIsDeductingCoins] = useState(false);
 
-  // Fetch coin config
-  const fetchConfig = async () => {
+  const getToken = () => localStorage.getItem('token');
+
+  // FIX: Fetch coin config
+  const fetchConfig = useCallback(async () => {
     try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_BASE_URL}/points/coin-config`, {
-        headers: { Authorization: `Bearer ${token}` }
+      const response = await axios.get(`${API_BASE_URL}/koin/coin-config`, {
+        headers: { Authorization: `Bearer ${getToken()}` }
       });
       setConfig(response.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat konfigurasi');
-    } finally {
-      setLoading(false);
     }
-  };
+  }, []);
 
-  // Update coin value
+  // FIX: Added coinValue param so UI can control the input value separately
   const updateCoinValue = async (newValue) => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.post(`${API_BASE_URL}/points/coin-config`, {
+      const response = await axios.post(`${API_BASE_URL}/koin/coin-config`, {
         nilai_koin_rupiah: parseInt(newValue)
       }, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${getToken()}` }
       });
       setConfig(response.data);
+      setError(null);
       return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal update nilai koin');
@@ -55,68 +53,66 @@ export const useManageKoin = () => {
     }
   };
 
-  // Fetch users with coins
-  const fetchUsers = async (search = '') => {
+  // FIX: useCallback so fetchUsers can be safely used in dependency arrays
+  const fetchUsers = useCallback(async (search = '') => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
       const params = new URLSearchParams();
       if (search) params.append('search', search);
-      
-      const response = await axios.get(`${API_BASE_URL}/users/coin-list?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` }
+
+      const response = await axios.get(`${API_BASE_URL}/koin/coin-list?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${getToken()}` }
       });
-      
+
       setUsers(response.data.users || []);
       setStats(response.data.stats || {});
+      setError(null);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat daftar user');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   // Add coins to user
   const addCoins = async (userId, amount, reason) => {
+    const optimisticKoin = parseInt(amount);
+    if (!optimisticKoin || optimisticKoin <= 0) return;
+
     try {
       setIsAddingCoins(true);
-      
+
       // Optimistic update
-      const optimisticKoin = parseInt(amount);
-      const userIndex = users.findIndex(u => u.id === userId);
-      if (userIndex !== -1) {
-        const newUsers = [...users];
-        newUsers[userIndex] = {...newUsers[userIndex], koin: newUsers[userIndex].koin + optimisticKoin};
-        setUsers(newUsers);
-      }
-      if (selectedUser?.id === userId) {
-        setSelectedUser({...selectedUser, koin: selectedUser.koin + optimisticKoin});
-      }
+      setUsers(prev => prev.map(u =>
+        u.id === userId ? { ...u, koin: u.koin + optimisticKoin } : u
+      ));
+      setSelectedUser(prev =>
+        prev?.id === userId ? { ...prev, koin: prev.koin + optimisticKoin } : prev
+      );
 
-      const token = localStorage.getItem('token');
-      const response = await axios.post(`${API_BASE_URL}/points/admin/add-coins/${userId}`, {
-        amount: optimisticKoin,
-        reason: reason || 'Penambahan manual admin'
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await axios.post(
+        `${API_BASE_URL}/koin/admin/add-coins/${userId}`,
+        { amount: optimisticKoin, reason: reason || 'Penambahan manual admin' },
+        { headers: { Authorization: `Bearer ${getToken()}` } }
+      );
 
-      // Update with exact backend value
-      if (userIndex !== -1) {
-        const newUsers = [...users];
-        newUsers[userIndex] = {...newUsers[userIndex], koin: response.data.new_balance};
-        setUsers(newUsers);
-      }
-      if (selectedUser?.id === userId) {
-        setSelectedUser({...selectedUser, koin: response.data.new_balance});
-      }
+      // FIX: Update with exact backend value
+      setUsers(prev => prev.map(u =>
+        u.id === userId ? { ...u, koin: response.data.new_balance } : u
+      ));
+      setSelectedUser(prev =>
+        prev?.id === userId ? { ...prev, koin: response.data.new_balance } : prev
+      );
 
-      await fetchUsers(searchTerm);
       setError(null);
       return response.data;
     } catch (err) {
-      // Revert optimistic
+      // Revert optimistic on error
       await fetchUsers(searchTerm);
+      setSelectedUser(prev => {
+        const reverted = users.find(u => u.id === userId);
+        return prev?.id === userId ? { ...prev, koin: reverted?.koin ?? prev.koin } : prev;
+      });
       setError(err.response?.data?.message || 'Gagal tambah koin');
       throw err;
     } finally {
@@ -126,44 +122,37 @@ export const useManageKoin = () => {
 
   // Deduct coins from user
   const deductCoins = async (userId, amount, reason) => {
+    const optimisticKoin = parseInt(amount);
+    if (!optimisticKoin || optimisticKoin <= 0) return;
+
     try {
       setIsDeductingCoins(true);
-      
+
       // Optimistic update
-      const optimisticKoin = parseInt(amount);
-      const userIndex = users.findIndex(u => u.id === userId);
-      if (userIndex !== -1) {
-        const newUsers = [...users];
-        newUsers[userIndex] = {...newUsers[userIndex], koin: newUsers[userIndex].koin - optimisticKoin};
-        setUsers(newUsers);
-      }
-      if (selectedUser?.id === userId) {
-        setSelectedUser({...selectedUser, koin: selectedUser.koin - optimisticKoin});
-      }
+      setUsers(prev => prev.map(u =>
+        u.id === userId ? { ...u, koin: u.koin - optimisticKoin } : u
+      ));
+      setSelectedUser(prev =>
+        prev?.id === userId ? { ...prev, koin: prev.koin - optimisticKoin } : prev
+      );
 
-      const token = localStorage.getItem('token');
-      const response = await axios.post(`${API_BASE_URL}/points/admin/deduct-coins/${userId}`, {
-        amount: optimisticKoin,
-        reason: reason || 'Pengurangan manual admin'
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await axios.post(
+        `${API_BASE_URL}/koin/admin/deduct-coins/${userId}`,
+        { amount: optimisticKoin, reason: reason || 'Pengurangan manual admin' },
+        { headers: { Authorization: `Bearer ${getToken()}` } }
+      );
 
-      // Update with exact backend value
-      if (userIndex !== -1) {
-        const newUsers = [...users];
-        newUsers[userIndex] = {...newUsers[userIndex], koin: response.data.new_balance};
-        setUsers(newUsers);
-      }
-      if (selectedUser?.id === userId) {
-        setSelectedUser({...selectedUser, koin: response.data.new_balance});
-      }
+      // FIX: Update with exact backend value
+      setUsers(prev => prev.map(u =>
+        u.id === userId ? { ...u, koin: response.data.new_balance } : u
+      ));
+      setSelectedUser(prev =>
+        prev?.id === userId ? { ...prev, koin: response.data.new_balance } : prev
+      );
 
-      await fetchUsers(searchTerm);
       setError(null);
       return response.data;
     } catch (err) {
-      // Revert optimistic
       await fetchUsers(searchTerm);
       setError(err.response?.data?.message || 'Gagal kurangi koin');
       throw err;
@@ -172,25 +161,28 @@ export const useManageKoin = () => {
     }
   };
 
-  // Filter users
-  const filteredUsers = users.filter(user => 
-    user.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
+  // FIX: client-side filter hanya dipakai jika backend tidak filter sendiri
+  const filteredUsers = users.filter(user =>
+    user.nama?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.nomor_anggota?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
+    user.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Refresh all data
-  const refreshData = () => {
+  // FIX: refreshData pakai useCallback untuk aman di dependency array
+  const refreshData = useCallback(() => {
     fetchConfig();
     fetchUsers(searchTerm);
-  };
+  }, [fetchConfig, fetchUsers, searchTerm]);
 
+  // FIX: dependency array yang benar — tidak infinite loop
   useEffect(() => {
-    refreshData();
-  }, []);
+    fetchConfig();
+    fetchUsers('');
+  }, [fetchConfig, fetchUsers]);
 
   return {
     config,
+    setConfig,
     users: filteredUsers,
     stats,
     loading,

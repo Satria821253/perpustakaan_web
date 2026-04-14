@@ -266,7 +266,7 @@ export default function ExtensionRequests() {
                     <td style={{ padding: '12px 16px', textAlign: 'center' }}>
                       {hasDenda ? (
                         <Badge variant="danger" size="sm">
-                          ⚠️ Denda Rp {request.denda.toLocaleString('id')}
+                           Denda Rp {request.denda.toLocaleString('id')}
                         </Badge>
                       ) : isMaxExtension ? (
                         <Badge variant="danger" size="sm">
@@ -274,7 +274,7 @@ export default function ExtensionRequests() {
                         </Badge>
                       ) : request.status === 'approved' ? (
                         <Badge variant="success" size="sm">
-                          ✅ Disetujui
+                           Disetujui
                         </Badge>
                       ) : request.status === 'rejected' ? (
                         <Badge variant="danger" size="sm">
@@ -282,7 +282,7 @@ export default function ExtensionRequests() {
                         </Badge>
                       ) : (
                         <Badge variant="warning" size="sm">
-                          ⏳ Menunggu
+                           Menunggu
                         </Badge>
                       )}
                     </td>

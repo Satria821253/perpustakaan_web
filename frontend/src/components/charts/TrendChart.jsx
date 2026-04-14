@@ -73,7 +73,7 @@ export default function TrendChart({ data = [], color = '#2563eb', height = 240,
   if (!data.length) {
     return (
       <div ref={containerRef} style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b92a5', fontSize: '13px', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '32px', opacity: 0.6 }}>📈</div>
+        <div style={{ fontSize: '32px', opacity: 0.6 }}></div>
         <div style={{ fontWeight: 600, color: '#64748b' }}>Belum ada data tren</div>
         <div style={{ fontSize: '11px', opacity: 0.8, textAlign: 'center', maxWidth: '200px' }}>Data tren akan muncul setelah ada aktivitas dalam periode yang dipilih</div>
       </div>

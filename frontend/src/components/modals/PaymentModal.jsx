@@ -8,10 +8,10 @@ export default function PaymentModal({ borrowing, onClose, onSuccess }) {
 
   const paymentMethods = [
     { value: "koin", label: "Koin", icon: "🪙" },
-    { value: "dana", label: "DANA", icon: "💳" },
-    { value: "gopay", label: "GoPay", icon: "💳" },
-    { value: "ovo", label: "OVO", icon: "💳" },
-    { value: "shopeepay", label: "ShopeePay", icon: "💳" },
+    { value: "dana", label: "DANA", icon: "" },
+    { value: "gopay", label: "GoPay", icon: "" },
+    { value: "ovo", label: "OVO", icon: "" },
+    { value: "shopeepay", label: "ShopeePay", icon: "" },
   ];
 
   const handlePayment = async () => {
@@ -95,7 +95,7 @@ export default function PaymentModal({ borrowing, onClose, onSuccess }) {
               💡 Saldo koin saat ini: <strong>{borrowing.koin || 0} koin</strong>
               <br />
               {borrowing.koin < borrowing.denda && (
-                <span style={{ color: "#dc2626" }}>⚠️ Koin tidak cukup untuk pembayaran</span>
+                <span style={{ color: "#dc2626" }}> Koin tidak cukup untuk pembayaran</span>
               )}
             </div>
           </div>

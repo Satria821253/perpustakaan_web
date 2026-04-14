@@ -29,7 +29,28 @@ export function useManageBooks() {
         page: pagination.page,
         limit: pagination.limit
       });
-      setBooks(data.books || []);
+      
+      // Add borrow status for each book
+      const booksWithStatus = await Promise.all(data.books.map(async (book) => {
+        try {
+          const token = localStorage.getItem('token');
+          const detailRes = await fetch(`http://localhost:5000/api/books/${book.id}`, {
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token && { 'Authorization': `Bearer ${token}` })
+            }
+          });
+          if (detailRes.ok) {
+            const detail = await detailRes.json();
+            return { ...book, borrow_status: detail.borrow_status };
+          }
+        } catch (e) {
+          console.warn(`Failed to get borrow status for book ${book.id}:`, e);
+        }
+        return { ...book, borrow_status: { has_active_borrow: false } };
+      }));
+      
+      setBooks(booksWithStatus);
       setPagination(p => ({ ...p, total: data.pagination?.total || 0 }));
     } catch (e) {
       console.error(e); setBooks([]);
@@ -63,7 +84,7 @@ export function useManageBooks() {
       await booksAPI.delete(deleteModal.bookId);
       setDeleteModal({ show: false, bookId: null, bookTitle: "" });
       fetchBooks(); fetchStats();
-    } catch (e) {
+    } catch {
       alert("Gagal menghapus buku");
     }
   };
@@ -75,7 +96,7 @@ export function useManageBooks() {
       await Promise.all(selectedBooks.map(id => booksAPI.delete(id)));
       setSelectedBooks([]); setSelectAll(false);
       fetchBooks(); fetchStats();
-    } catch (e) {
+    } catch {
       alert("Gagal menghapus beberapa buku");
     }
   };

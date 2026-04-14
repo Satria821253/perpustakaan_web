@@ -199,7 +199,7 @@ export default function TrendRating() {
                     background: "#fffbeb",
                   }}
                 >
-                  ⭐
+                  
                 </div>
                 <div>
                   <div
@@ -249,7 +249,7 @@ export default function TrendRating() {
                     analytics.ratingTrend?.reduce((s, d) => s + d.total, 0) /
                       Math.max(analytics.ratingTrend?.length || 1, 1) || 0
                   ).toFixed(1),
-                  icon: "⭐",
+                  icon: "",
                   color: "#d97706",
                 },
                 {
@@ -265,13 +265,13 @@ export default function TrendRating() {
                   value: Math.min(
                     ...(analytics.ratingTrend?.map((d) => d.total) || [0]),
                   ).toFixed(1),
-                  icon: "📉",
+                  icon: "",
                   color: "#ef4444",
                 },
                 {
                   label: "Total Data Point",
                   value: analytics.ratingTrend?.length || 0,
-                  icon: "📊",
+                  icon: "",
                   color: "#8b5cf6",
                 },
               ].map((stat, i) => (

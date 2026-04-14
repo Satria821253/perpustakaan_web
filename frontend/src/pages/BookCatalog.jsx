@@ -162,7 +162,7 @@ export default function BookCatalog() {
                       )}
                       {book.rating > 0 && (
                         <div style={{ display: "flex", alignItems: "center", gap: "4px", justifyContent: "center", marginBottom: "8px" }}>
-                          <span style={{ color: "#f59e0b", fontSize: "13px" }}>⭐</span>
+                          <span style={{ color: "#f59e0b", fontSize: "13px" }}></span>
                           <span style={{ fontWeight: 600, color: "#1a1d23", fontSize: "12px" }}>{parseFloat(book.rating).toFixed(1)}</span>
                           <span style={{ fontSize: "11px", color: "#9ca3af" }}>({book.total_rating})</span>
                         </div>

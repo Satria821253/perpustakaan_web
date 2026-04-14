@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+
 import DashboardLayout from "../layouts/DashboardLayout";
 import TrendChart from "../components/charts/TrendChart";
 import PieChart from "../components/charts/PieChart";
@@ -24,26 +25,32 @@ export default function LaporanKeuangan() {
   });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(`http://localhost:5000/api/payments/report?period=${period}`);
-        const result = await response.json();
-        setData(result);
-      } catch (error) {
-        console.error('Error fetching financial report:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    fetchData();
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`http://localhost:5000/api/payments/report?period=${period}`);
+      const result = await response.json();
+      setData(result);
+    } catch (error) {
+      console.error('Error fetching financial report:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [period]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const refreshData = useCallback(() => {
+    fetchData();
+  }, [fetchData]);
+
 
   const { stats, byMethod, trend, recentRows } = data;
 
   const exportCSV = () => {
+
     const header = 'No,Anggota,Judul Buku,Metode,Tipe,Status,Jumlah,Tanggal\n';
     const body = recentRows.map((r, i) =>
       `${i+1},"${r.anggota}","${r.judul || '-'}",${r.payment_method},${r.payment_type},${r.payment_status},${r.amount},${r.tanggal}`
@@ -96,8 +103,10 @@ export default function LaporanKeuangan() {
           <p style={{ fontSize: "13px", color: "#8b92a5", margin: 0 }}>Data denda dan transaksi pembayaran perpustakaan.</p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
-          <button onClick={exportCSV} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>📊 Export Excel</button>
-          <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>📄 Export PDF</button>
+          <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>Refresh</button>
+          <button onClick={exportCSV} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}> Export Excel</button>
+          <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>Export PDF</button>
+
           <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
             {[{ label: '7 Hari', value: '7' }, { label: '1 Bulan', value: '30' }, { label: '3 Bulan', value: '90' }, { label: '1 Tahun', value: '365' }].map(p => (
               <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -114,10 +123,10 @@ export default function LaporanKeuangan() {
       {/* Stats */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "20px" }}>
         {[
-          { label: "Total Denda", value: fmt(stats.totalDenda), icon: "💰", bg: "#eff6ff" },
-          { label: "Sudah Lunas", value: fmt(stats.lunas), icon: "✅", bg: "#f0fdf4" },
-          { label: "Belum Lunas", value: fmt(stats.pending), icon: "⏳", bg: "#fff7ed" },
-          { label: "Kasus Denda", value: stats.totalKasus || 0, icon: "📋", bg: "#fff1f2" },
+          { label: "Total Denda", value: fmt(stats.totalDenda), icon: "", bg: "#eff6ff" },
+          { label: "Sudah Lunas", value: fmt(stats.lunas), icon: "", bg: "#f0fdf4" },
+          { label: "Belum Lunas", value: fmt(stats.pending), icon: "", bg: "#fff7ed" },
+          { label: "Kasus Denda", value: stats.totalKasus || 0, icon: "", bg: "#fff1f2" },
         ].map((s, i) => (
           <div key={i} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
             <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: s.bg, fontSize: "18px" }}>{s.icon}</div>
@@ -134,7 +143,7 @@ export default function LaporanKeuangan() {
         {/* Trend */}
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
           <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f0fdf4" }}>📈</div>
+            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f0fdf4" }}></div>
             <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Tren Pemasukan</div>
           </div>
           <div style={{ padding: "16px 20px 12px" }}>
@@ -145,7 +154,7 @@ export default function LaporanKeuangan() {
         {/* By method */}
         <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
           <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}>💳</div>
+            <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#eff6ff" }}></div>
             <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>Metode Pembayaran</div>
           </div>
           <div style={{ padding: "16px 20px" }}>
@@ -182,7 +191,7 @@ export default function LaporanKeuangan() {
       {/* Transactions table */}
       <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", overflow: "hidden" }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#fff7ed" }}>🧾</div>
+          <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#fff7ed" }}></div>
           <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>
             Riwayat Transaksi
             <span style={{ fontSize: "12px", fontWeight: 400, color: "#8b92a5", marginLeft: "8px" }}>({recentRows.length} data)</span>

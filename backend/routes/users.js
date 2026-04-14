@@ -9,11 +9,11 @@ router.get('/registration-trend', async (req, res) => {
   const p = parseInt(period) || 7;
   
   try {
-    console.log('📊 Getting registration trend for period:', p);
+    console.log(' Getting registration trend for period:', p);
     
     // Simple test query first
     const [testData] = await db.query(`SELECT COUNT(*) as total FROM users WHERE role = 'anggota'`);
-    console.log('👥 Total anggota:', testData[0]?.total || 0);
+    console.log(' Total anggota:', testData[0]?.total || 0);
     
     // Get trend data - completely fixed SQL query
     const [trendData] = await db.query(`
@@ -27,12 +27,12 @@ router.get('/registration-trend', async (req, res) => {
       ORDER BY DATE(created_at)
     `, [p]);
 
-    console.log('📈 Trend data length:', trendData.length);
+    console.log(' Trend data length:', trendData.length);
 
     // Generate mock data if no real data
     let finalTrendData = trendData;
     if (trendData.length === 0) {
-      console.log('🔄 Generating mock data for testing...');
+      console.log(' Generating mock data for testing...');
       finalTrendData = [];
       for (let i = p - 1; i >= 0; i--) {
         const date = new Date();
@@ -81,7 +81,7 @@ router.get('/registration-trend', async (req, res) => {
       };
     });
 
-    console.log('✅ Sending response with stats:', stats);
+    console.log(' Sending response with stats:', stats);
 
     res.json({
       trend: finalTrendData,
@@ -274,7 +274,7 @@ router.get('/members/:id/detail', authMiddleware, async (req, res) => {
       [id]
     );
 
-    console.log('👤 Member query result:', member.length);
+    console.log(' Member query result:', member.length);
 
     if (!member[0]) {
       return res.status(404).json({ error: 'Anggota tidak ditemukan' });
@@ -290,12 +290,12 @@ router.get('/members/:id/detail', authMiddleware, async (req, res) => {
       []
     );
 
-    console.log('📊 Stats query result:', stats.length);
+    console.log(' Stats query result:', stats.length);
 
     // Get active borrowings - simplified
     const activeBorrowings = [];
 
-    console.log('✅ Sending response');
+    console.log(' Sending response');
 
     res.json({
       member: member[0],

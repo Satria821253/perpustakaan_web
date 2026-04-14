@@ -83,7 +83,7 @@ export default function LineChart({ data = [], color = '#2563eb', height = 200, 
   if (!data.length) {
     return (
       <div ref={containerRef} style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b92a5', fontSize: '13px', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '28px', opacity: 0.5 }}>📈</div>
+        <div style={{ fontSize: '28px', opacity: 0.5 }}></div>
         <div>Belum ada data</div>
         <div style={{ fontSize: '11px', opacity: 0.7 }}>Data akan muncul setelah ada aktivitas</div>
       </div>

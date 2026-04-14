@@ -153,7 +153,7 @@ export default function TrendPendaftaranAnggota() {
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                 <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#eff6ff", fontSize: "18px" }}>
-                  📊
+                  
                 </div>
                 <div>
                   <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>
@@ -169,7 +169,7 @@ export default function TrendPendaftaranAnggota() {
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                 <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#f0fdf4", fontSize: "18px" }}>
-                  📈
+                  
                 </div>
                 <div>
                   <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>
@@ -185,7 +185,7 @@ export default function TrendPendaftaranAnggota() {
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                 <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: "#fff7ed", fontSize: "18px" }}>
-                  🔥
+                  
                 </div>
                 <div>
                   <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>
@@ -201,7 +201,7 @@ export default function TrendPendaftaranAnggota() {
             <div style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "10px", padding: "16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                 <div style={{ width: "38px", height: "38px", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", background: data.stats.growthRate >= 0 ? "#f0fdf4" : "#fff1f2", fontSize: "18px" }}>
-                  {data.stats.growthRate >= 0 ? "📊" : "📉"}
+                  {data.stats.growthRate >= 0 ? "" : ""}
                 </div>
                 <div>
                   <div style={{ fontSize: "22px", fontWeight: 700, color: "#1a1d23", letterSpacing: "-0.5px" }}>
@@ -220,7 +220,7 @@ export default function TrendPendaftaranAnggota() {
             <div style={{ padding: "20px 24px", borderBottom: "1px solid #f3f4f6" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
                 <div style={{ width: "32px", height: "32px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", background: "#eff6ff" }}>
-                  📈
+                  
                 </div>
                 <div>
                   <div style={{ fontSize: "16px", fontWeight: 600, color: "#1a1d23" }}>
@@ -250,7 +250,7 @@ export default function TrendPendaftaranAnggota() {
               <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <div style={{ width: "30px", height: "30px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "14px", background: "#f5f3ff" }}>
-                    📋
+                    
                   </div>
                   <div>
                     <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23" }}>

@@ -33,17 +33,17 @@ export default function ManageBooks() {
     
     // Top Rated badge
     if (rating >= 4.5 && book.total_rating >= 1) {
-      badges.push({ text: "⭐ Top Rated", bg: "#fef3c7", color: "#d97706" });
+      badges.push({ text: " Top Rated", bg: "#fef3c7", color: "#d97706" });
     }
     
     // Popular badge
     if (totalDipinjam >= 20) {
-      badges.push({ text: "🔥 Popular", bg: "#fef2f2", color: "#ef4444" });
+      badges.push({ text: " Popular", bg: "#fef2f2", color: "#ef4444" });
     }
     
     // Trending badge (high read activity)
     if (totalDibaca >= 50) {
-      badges.push({ text: "📈 Trending", bg: "#f0fdf4", color: "#16a34a" });
+      badges.push({ text: " Trending", bg: "#f0fdf4", color: "#16a34a" });
     }
     
     return badges;
@@ -252,7 +252,7 @@ export default function ManageBooks() {
                     <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", verticalAlign: "middle" }}>
                       {book.rating > 0 ? (
                         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                          <span style={{ color: "#f59e0b", fontSize: "14px" }}>⭐</span>
+                          <span style={{ color: "#f59e0b", fontSize: "14px" }}></span>
                           <span style={{ fontWeight: 600, color: "#1a1d23" }}>{parseFloat(book.rating).toFixed(1)}</span>
                           <span style={{ fontSize: "11px", color: "#9ca3af" }}>({book.total_rating})</span>
                         </div>
@@ -343,7 +343,7 @@ export default function ManageBooks() {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                         <span style={{ fontSize: "11px", color: "#8b92a5" }}>Rating</span>
                         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                          <span style={{ color: "#f59e0b", fontSize: "12px" }}>⭐</span>
+                          <span style={{ color: "#f59e0b", fontSize: "12px" }}></span>
                           <span style={{ fontWeight: 600, color: "#1a1d23", fontSize: "11px" }}>{parseFloat(book.rating).toFixed(1)}</span>
                           <span style={{ fontSize: "10px", color: "#9ca3af" }}>({book.total_rating})</span>
                         </div>

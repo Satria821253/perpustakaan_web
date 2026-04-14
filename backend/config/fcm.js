@@ -10,14 +10,17 @@ if (!admin.apps.length) {
 const sendNotification = async (fcmToken, title, body, data = {}) => {
   if (!fcmToken) return;
   try {
-    await admin.messaging().send({
+    const result = await admin.messaging().send({
       token: fcmToken,
       notification: { title, body },
       data,
       android: { priority: "high" },
+      apns: { payload: { aps: { sound: 'default' } } }
     });
+    return result;
   } catch (error) {
     console.error("[FCM] Gagal kirim notifikasi:", error.message);
+    throw error;
   }
 };
 

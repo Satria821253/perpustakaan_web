@@ -72,7 +72,7 @@ export default function BarChart({ data = [], color = '#2563eb', height = 200, l
   if (!data.length) {
     return (
       <div ref={containerRef} style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b92a5', fontSize: '13px', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '32px', opacity: 0.6 }}>📊</div>
+        <div style={{ fontSize: '32px', opacity: 0.6 }}></div>
         <div style={{ fontWeight: 600, color: '#64748b' }}>Belum ada data</div>
         <div style={{ fontSize: '11px', opacity: 0.8, textAlign: 'center', maxWidth: '200px' }}>Data akan muncul setelah ada aktivitas dalam periode yang dipilih</div>
       </div>

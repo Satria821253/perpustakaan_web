@@ -167,7 +167,7 @@ export default function BackupRestore() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📊</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
             {stats.formattedSize}
           </div>
@@ -212,7 +212,7 @@ export default function BackupRestore() {
         <div style={{ padding: '24px' }}>
           {loading ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#8b92a5' }}>
-              <div style={{ fontSize: '32px', marginBottom: '16px' }}>⏳</div>
+              <div style={{ fontSize: '32px', marginBottom: '16px' }}></div>
               <div>Memuat data backup...</div>
             </div>
           ) : error ? (
@@ -260,7 +260,7 @@ export default function BackupRestore() {
                     
                     <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#6b7280' }}>
                       <span>📅 {new Date(backup.created_at).toLocaleString('id-ID')}</span>
-                      <span>📊 {formatFileSize(backup.size || 0)}</span>
+                      <span> {formatFileSize(backup.size || 0)}</span>
                       <span style={{
                         background: backup.type === 'full' ? '#10b981' : '#f59e0b',
                         color: '#fff',
@@ -305,7 +305,7 @@ export default function BackupRestore() {
                         cursor: 'pointer'
                       }}
                     >
-                      🔄 Restore
+                       Restore
                     </button>
                     
                     <button
@@ -475,7 +475,7 @@ export default function BackupRestore() {
             maxWidth: '400px'
           }}>
             <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', color: '#ef4444' }}>
-              ⚠️ Konfirmasi Restore
+               Konfirmasi Restore
             </h3>
             
             <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '16px' }}>

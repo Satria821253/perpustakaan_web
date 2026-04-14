@@ -68,7 +68,7 @@ export function useAddBook(navigate) {
         stok: parseInt(formData.stok), cover_image: coverUrl, preview_pdf: previewUrl,
         jumlah_halaman: formData.jumlah_halaman ? parseInt(formData.jumlah_halaman) : 0
       });
-      alert(`✅ Buku "${formData.judul}" berhasil disimpan!`);
+      alert(` Buku "${formData.judul}" berhasil disimpan!`);
       navigate("/dashboard/books");
     } catch (e) {
       alert(`❌ Gagal: ${e.message}`);

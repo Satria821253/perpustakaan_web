@@ -9,7 +9,13 @@ export function useBookDetail(id) {
   useEffect(() => {
     const fetchBook = async () => {
       try {
-        const response = await fetch(`http://localhost:5000/api/books/${id}`);
+        const token = localStorage.getItem('token');
+        const response = await fetch(`http://localhost:5000/api/books/${id}`, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token && { 'Authorization': `Bearer ${token}` })
+          }
+        });
         const data = await response.json();
         setBook(data.book);
       } catch (error) {

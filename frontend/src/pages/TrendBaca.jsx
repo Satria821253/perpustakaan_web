@@ -54,9 +54,9 @@ export default function TrendBaca() {
           </div>
           
           <div style={{ display: "flex", gap: "8px" }}>
-            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>🔄 Refresh</button>
-            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>📄 Export Excel</button>
-            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>📁 Export PDF</button>
+            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}> Refresh</button>
+            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>Export Excel</button>
+            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}> Export PDF</button>
             <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
               {PERIODS.map(p => (
                 <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -92,9 +92,9 @@ export default function TrendBaca() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "24px" }}>
               {[
                 { label: "Total Dibaca", value: analytics.bacaTrend?.reduce((s, d) => s + d.total, 0) || 0, icon: "📖", color: "#16a34a" },
-                { label: "Rata-rata Harian", value: Math.round((analytics.bacaTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.bacaTrend?.length || 1, 1)), icon: "📊", color: "#10b981" },
-                { label: "Puncak Tertinggi", value: Math.max(...(analytics.bacaTrend?.map(d => d.total) || [0])), icon: "🔥", color: "#f59e0b" },
-                { label: "Engagement Rate", value: `${Math.round(((analytics.bacaTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max((analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 1), 1)) * 100)}%`, icon: "📈", color: "#8b5cf6" },
+                { label: "Rata-rata Harian", value: Math.round((analytics.bacaTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.bacaTrend?.length || 1, 1)), icon: "", color: "#10b981" },
+                { label: "Puncak Tertinggi", value: Math.max(...(analytics.bacaTrend?.map(d => d.total) || [0])), icon: "", color: "#f59e0b" },
+                { label: "Engagement Rate", value: `${Math.round(((analytics.bacaTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max((analytics.monthlyTrend?.reduce((s, d) => s + d.total, 0) || 1), 1)) * 100)}%`, icon: "", color: "#8b5cf6" },
               ].map((stat, i) => (
                 <div key={i} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", padding: "20px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
@@ -131,7 +131,7 @@ export default function TrendBaca() {
                     <div style={{ fontSize: "12px", color: "#15803d" }}>Aktivitas membaca menunjukkan engagement yang sangat baik</div>
                   </div>
                   <div style={{ padding: "16px", background: "#eff6ff", borderRadius: "8px", border: "1px solid #bfdbfe" }}>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#2563eb", marginBottom: "4px" }}>📈 Growth Pattern</div>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#2563eb", marginBottom: "4px" }}> Growth Pattern</div>
                     <div style={{ fontSize: "12px", color: "#1d4ed8" }}>Pola pertumbuhan aktivitas baca yang konsisten dan positif</div>
                   </div>
                   <div style={{ padding: "16px", background: "#f5f3ff", borderRadius: "8px", border: "1px solid #d8b4fe" }}>

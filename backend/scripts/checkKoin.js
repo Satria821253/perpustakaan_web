@@ -2,7 +2,7 @@ const db = require('../config/database');
 
 async function checkKoinData() {
   try {
-    console.log('\n💰 CEK DATA KOIN ANGGOTA\n');
+    console.log('\n CEK DATA KOIN ANGGOTA\n');
     console.log('='.repeat(80));
     
     // Get all anggota with koin
@@ -21,7 +21,7 @@ async function checkKoinData() {
       process.exit(0);
     }
     
-    console.log(`\n📊 Total Anggota: ${anggota.length}\n`);
+    console.log(`\n Total Anggota: ${anggota.length}\n`);
     
     // Calculate statistics
     const totalKoin = anggota.reduce((sum, a) => sum + a.koin, 0);
@@ -29,20 +29,20 @@ async function checkKoinData() {
     const maxKoin = Math.max(...anggota.map(a => a.koin));
     const minKoin = Math.min(...anggota.map(a => a.koin));
     
-    console.log('📈 STATISTIK KOIN:');
+    console.log(' STATISTIK KOIN:');
     console.log(`   Total Koin Semua Anggota: ${totalKoin.toLocaleString()} koin`);
     console.log(`   Rata-rata Koin: ${avgKoin.toLocaleString()} koin`);
     console.log(`   Koin Tertinggi: ${maxKoin.toLocaleString()} koin`);
     console.log(`   Koin Terendah: ${minKoin.toLocaleString()} koin\n`);
     
     console.log('='.repeat(80));
-    console.log('📋 DAFTAR ANGGOTA:\n');
+    console.log(' DAFTAR ANGGOTA:\n');
     
     anggota.forEach((member, index) => {
       console.log(`${index + 1}. ${member.nama}`);
       console.log(`   Email: ${member.email}`);
       console.log(`   Nomor Anggota: ${member.nomor_anggota || 'N/A'}`);
-      console.log(`   💰 Koin: ${member.koin.toLocaleString()} koin`);
+      console.log(`    Koin: ${member.koin.toLocaleString()} koin`);
       console.log(`   Status: ${member.status}`);
       console.log('');
     });

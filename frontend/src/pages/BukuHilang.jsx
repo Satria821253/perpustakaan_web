@@ -88,7 +88,7 @@ export default function BukuHilang() {
     return (
       <DashboardLayout title="Buku Hilang">
         <div style={{ textAlign: 'center', padding: '60px', color: '#8b92a5' }}>
-          <div style={{ fontSize: '32px', marginBottom: '16px' }}>📚</div>
+          <div style={{ fontSize: '32px', marginBottom: '16px' }}></div>
           <div>Memuat data buku hilang...</div>
         </div>
       </DashboardLayout>
@@ -143,7 +143,7 @@ export default function BukuHilang() {
               gap: '8px'
             }}
           >
-            🖨️ Print Laporan
+           Print Laporan
           </button>
         </div>
       </div>
@@ -162,7 +162,7 @@ export default function BukuHilang() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📋</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#ef4444' }}>
             {stats.totalKasus || 0}
           </div>
@@ -176,7 +176,7 @@ export default function BukuHilang() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>💰</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#dc2626' }}>
             Rp {stats.totalNilaiGanti?.toLocaleString('id') || 0}
           </div>
@@ -190,7 +190,7 @@ export default function BukuHilang() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>✅</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
             {stats.sudahDiganti || 0}
           </div>
@@ -204,7 +204,7 @@ export default function BukuHilang() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>⏳</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b' }}>
             {stats.belumDiganti || 0}
           </div>
@@ -426,7 +426,7 @@ export default function BukuHilang() {
                                 cursor: 'pointer'
                               }}
                             >
-                              💳 Proses
+                               Proses
                             </button>
                           )}
                           
@@ -581,7 +581,7 @@ export default function BukuHilang() {
                   cursor: 'pointer'
                 }}
               >
-                💳 Proses Penggantian
+                 Proses Penggantian
               </button>
             </div>
           </div>

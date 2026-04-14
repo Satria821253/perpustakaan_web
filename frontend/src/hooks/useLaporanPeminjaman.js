@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useEffect } from "react";
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -20,7 +21,7 @@ export function useLaporanPeminjaman() {
   useEffect(() => { setPage(1); }, [period, statusFilter]);
   useEffect(() => { fetchData(); }, [period, statusFilter, page]);
 
-  const fetchData = async () => {
+  async function fetchData () {
     setLoading(true);
     try {
       const [statsRes, listRes, usersRes] = await Promise.all([
@@ -37,7 +38,6 @@ export function useLaporanPeminjaman() {
         totalTrend: 0, aktiveTrend: 0, selesaiTrend: 0, terlambatTrend: 0
       });
       setTrendData(statsData.trend || []);
-      // Use topBorrowers from users endpoint that includes photo_profile
       setTopBorrowers(usersData.topBorrowers || []);
       setRows(listData.rows || []);
       setTotalPages(listData.totalPages || 1);
@@ -48,6 +48,8 @@ export function useLaporanPeminjaman() {
       setLoading(false);
     }
   };
+
+  const refreshData = fetchData;
 
   const exportExcel = () => {
     const header = 'No,Anggota,Judul Buku,Tgl Pinjam,Tgl Kembali,Status,Kanal,Denda\n';
@@ -80,6 +82,7 @@ export function useLaporanPeminjaman() {
   return { 
     period, setPeriod, statusFilter, setStatusFilter, page, setPage, 
     stats, trendData, topBorrowers, rows, 
-    totalPages, totalRows, loading, exportExcel, exportPDF 
+    totalPages, totalRows, loading, exportExcel, exportPDF, refreshData 
   };
 }
+

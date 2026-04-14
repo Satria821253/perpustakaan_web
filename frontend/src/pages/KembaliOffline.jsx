@@ -182,7 +182,7 @@ export default function KembaliOffline() {
               </div>
               {selectedBorrowing.hari_tersisa < 0 && (
                 <div style={{ padding:"12px 16px", background:"#fff1f2", border:"1px solid #fecdd3", borderRadius:8, marginBottom:16 }}>
-                  <div style={{ fontSize:13, fontWeight:600, color:"#ef4444" }}>⚠️ Terlambat {Math.abs(selectedBorrowing.hari_tersisa)} hari</div>
+                  <div style={{ fontSize:13, fontWeight:600, color:"#ef4444" }}> Terlambat {Math.abs(selectedBorrowing.hari_tersisa)} hari</div>
                   <div style={{ fontSize:12, color:"#8b92a5", marginTop:4 }}>Denda akan dihitung otomatis</div>
                 </div>
               )}

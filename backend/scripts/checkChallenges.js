@@ -17,16 +17,16 @@ async function checkChallenges() {
       process.exit(0);
     }
     
-    console.log(`\n📊 Total Challenges Aktif: ${challenges.length}\n`);
+    console.log(`\n Total Challenges Aktif: ${challenges.length}\n`);
     console.log('='.repeat(80));
-    console.log('📋 DAFTAR CHALLENGES:\n');
+    console.log(' DAFTAR CHALLENGES:\n');
     
     challenges.forEach((challenge, index) => {
       console.log(`${index + 1}. ${challenge.title}`);
       console.log(`   📖 Target: Baca ${challenge.target_books} buku`);
-      console.log(`   💰 Reward: ${challenge.reward_koin} koin`);
+      console.log(`    Reward: ${challenge.reward_koin} koin`);
       console.log(`   📅 Periode: ${challenge.month}/${challenge.year}`);
-      console.log(`   ✅ Status: ${challenge.is_active ? 'Aktif' : 'Tidak Aktif'}`);
+      console.log(`    Status: ${challenge.is_active ? 'Aktif' : 'Tidak Aktif'}`);
       console.log(`   📝 ${challenge.description}`);
       console.log('');
     });

@@ -1,13 +1,13 @@
-# 💰 CARA MENDAPATKAN KOIN - DOKUMENTASI LENGKAP
+#  CARA MENDAPATKAN KOIN - DOKUMENTASI LENGKAP
 
-## 📊 RINGKASAN SEMUA SUMBER KOIN
+##  RINGKASAN SEMUA SUMBER KOIN
 
 | No | Aktivitas | Koin | Status | Endpoint/Trigger |
 |----|-----------|------|--------|------------------|
-| 1 | **Daftar Pertama Kali** | +100 koin | ✅ AKTIF | `POST /api/auth/register` |
-| 2 | **Pinjam Buku (Konfirmasi Reservasi)** | +5 koin | ✅ AKTIF | `POST /api/borrowings/confirm-reservation` |
-| 3 | **Kembalikan Buku Tepat Waktu** | +10 koin | ✅ AKTIF | `POST /api/borrowings/return-offline` & `process-return-code` |
-| 4 | **Selesaikan Monthly Challenge** | Sesuai reward | ✅ AKTIF | Auto-tracked system |
+| 1 | **Daftar Pertama Kali** | +100 koin |  AKTIF | `POST /api/auth/register` |
+| 2 | **Pinjam Buku (Konfirmasi Reservasi)** | +5 koin |  AKTIF | `POST /api/borrowings/confirm-reservation` |
+| 3 | **Kembalikan Buku Tepat Waktu** | +10 koin |  AKTIF | `POST /api/borrowings/return-offline` & `process-return-code` |
+| 4 | **Selesaikan Monthly Challenge** | Sesuai reward |  AKTIF | Auto-tracked system |
 
 ---
 
@@ -48,7 +48,7 @@ curl -X POST http://localhost:5000/api/auth/register \
   }'
 ```
 
-### ✅ Verifikasi:
+###  Verifikasi:
 ```sql
 SELECT u.nama, a.koin, a.nomor_anggota, a.tanggal_daftar
 FROM users u
@@ -116,7 +116,7 @@ curl -X POST http://localhost:5000/api/borrowings/confirm-reservation \
   -d '{"code": "BRW-20240331-123"}'
 ```
 
-### ✅ Verifikasi:
+###  Verifikasi:
 ```sql
 SELECT a.koin, u.nama
 FROM anggota a
@@ -138,7 +138,7 @@ Expected: Koin bertambah +5
 
 ### 💻 Implementasi:
 ```javascript
-// ✅ BONUS KOIN: Kembalikan tepat waktu
+//  BONUS KOIN: Kembalikan tepat waktu
 let koinEarned = 0;
 if (daysLate === 0) {
   const [koinSettings] = await connection.query(
@@ -206,11 +206,11 @@ curl -X POST http://localhost:5000/api/borrowings/process-return-code \
   }'
 ```
 
-### ⚠️ KONDISI TIDAK DAPAT BONUS:
+###  KONDISI TIDAK DAPAT BONUS:
 - Terlambat (daysLate > 0) → koin_earned = 0
 - Ada denda → koin_earned = 0
 
-### ✅ Verifikasi:
+###  Verifikasi:
 ```sql
 -- Cek koin bertambah
 SELECT a.koin FROM anggota a WHERE a.id = 1;
@@ -274,7 +274,7 @@ Response:
 }
 ```
 
-### ✅ Verifikasi Progress:
+###  Verifikasi Progress:
 ```sql
 SELECT 
   u.nama,
@@ -291,7 +291,7 @@ WHERE u.id = 18;
 
 ---
 
-## 📊 QUERY MONITORING KOIN
+##  QUERY MONITORING KOIN
 
 ### 1. Cek Total Koin User
 ```sql
@@ -405,7 +405,7 @@ curl -X POST http://localhost:5000/api/borrowings/process-return-code \
 
 ---
 
-## 📈 SIMULASI PEROLEHAN KOIN
+##  SIMULASI PEROLEHAN KOIN
 
 ### Skenario: User Aktif 1 Bulan
 
@@ -428,7 +428,7 @@ curl -X POST http://localhost:5000/api/borrowings/process-return-code \
 
 ---
 
-## ✅ CHECKLIST IMPLEMENTASI
+##  CHECKLIST IMPLEMENTASI
 
 - [x] Bonus 100 koin saat registrasi
 - [x] Bonus 5 koin saat pinjam buku

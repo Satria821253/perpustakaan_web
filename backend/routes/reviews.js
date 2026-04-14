@@ -1,7 +1,7 @@
 const express = require("express");
 const db = require("../config/database");
 const { authMiddleware } = require("../middleware/auth");
-const { sendNotification } = require("../config/fcm");
+const { sendCompleteNotification } = require('../utils/fcm-universal');
 
 const router = express.Router();
 
@@ -79,27 +79,19 @@ router.post("/", authMiddleware, async (req, res) => {
 
     // TIDAK DAPAT KOIN - user bisa review berkali-kali
 
-    // Kirim notifikasi ke admin
+    // Kirim notifikasi ke admin menggunakan universal helper
     const [book] = await db.query("SELECT judul FROM books WHERE id = ?", [book_id]);
     const [sender] = await db.query("SELECT nama FROM users WHERE id = ?", [req.user.id]);
-    const [admins] = await db.query("SELECT id, fcm_token FROM users WHERE role = 'admin'");
-    const { sendNotification } = require("../config/fcm");
+    const [admins] = await db.query("SELECT id FROM users WHERE role = 'admin'");
 
     for (const admin of admins) {
-      const title = `${sender[0].nama} memberikan ulasan`;
-      const message = `Buku: ${book[0].judul} - Rating: ${rating} bintang`;
-
-      await db.query(
-        "INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)",
-        [admin.id, title, message, "info"]
-      );
-
-      await sendNotification(
-        admin.fcm_token,
-        title + " ⭐",
-        message,
-        { type: "new_review", book_id: String(book_id), review_id: String(result.insertId) }
-      );
+      await sendCompleteNotification(admin.id, 'new_review', {
+        book_id: book_id.toString(),
+        review_id: result.insertId.toString(),
+        book_title: book[0].judul,
+        reviewer_name: sender[0].nama,
+        rating: rating.toString()
+      });
     }
 
     res.status(201).json({ 
@@ -251,10 +243,8 @@ router.post("/review/:review_id/replies", authMiddleware, async (req, res) => {
       }
     });
     
-    // Kirim notifikasi ke semua user
+    // Kirim notifikasi ke semua user menggunakan universal helper
     for (const userId of notifyUserIds) {
-      const [user] = await db.query("SELECT fcm_token FROM users WHERE id = ?", [userId]);
-      
       const isOwner = userId === ownerUserId;
       
       // Bersihkan teks reply dari quote (ambil setelah \n)
@@ -264,24 +254,13 @@ router.post("/review/:review_id/replies", authMiddleware, async (req, res) => {
         cleanReply = parts[parts.length - 1].trim();
       }
       
-      const title = isOwner 
-        ? `${sender[0].nama} membalas ulasanmu 💬` 
-        : `${sender[0].nama} membalas komentarmu 💬`;
-      const shortReply = cleanReply.substring(0, 50) + (cleanReply.length > 50 ? "..." : "");
-      const message = shortReply;
-      
-      await db.query(
-        "INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)",
-        [userId, title, message, "info"]
-      );
-      
-      const fcmMessage = cleanReply.substring(0, 80) + (cleanReply.length > 80 ? "..." : "");
-      await sendNotification(
-        user[0]?.fcm_token,
-        title,
-        fcmMessage,
-        { type: "reply", review_id: String(review_id), book_id: String(review[0].book_id) }
-      );
+      await sendCompleteNotification(userId, 'review_reply', {
+        review_id: review_id.toString(),
+        book_id: review[0].book_id.toString(),
+        replier_name: sender[0].nama,
+        reply_text: cleanReply.substring(0, 100),
+        is_owner: isOwner.toString()
+      });
     }
 
     res.status(201).json({ message: "Balasan berhasil dikirim", id: result.insertId });

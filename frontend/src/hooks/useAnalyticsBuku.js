@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { jsPDF } from 'jspdf';
 
 export function useAnalyticsBuku() {
   const [period, setPeriod] = useState("7");
@@ -79,14 +80,50 @@ export function useAnalyticsBuku() {
     setPeriod(newPeriod);
   }, []);
 
-  // Export functions
   const exportPDF = useCallback(() => {
-    console.log('📄 Exporting PDF...');
-  }, []);
+    const doc = new jsPDF();
+    const date = new Date().toLocaleDateString('id-ID');
+    doc.setFontSize(18);
+    doc.text('Analytics Buku', 14, 20);
+    doc.setFontSize(10);
+    doc.text(`Periode: ${period === '7' ? '7 Hari' : period === '30' ? '1 Bulan' : period === '90' ? '3 Bulan' : '1 Tahun'} | ${date}`, 14, 27);
+
+    const stats = analytics.stats;
+    doc.autoTable({
+      startY: 35,
+      head: [['Statistik Buku', 'Nilai']],
+      body: [
+        ['Total Koleksi', stats.totalBooks || 0],
+        ['Dipinjam Periode Ini', stats.borrowingsThisPeriod || 0],
+        ['Rating Rata-rata', stats.avgRating ? stats.avgRating.toFixed(1) : 0],
+        ['Stok Kritis', stats.criticalStock || 0]
+      ],
+      styles: { fontSize: 10 }
+    });
+
+    doc.autoTable({
+      startY: 35 + (5 * 7),
+      head: [['Top Buku (Rating)', 'Pengarang']],
+      body: (analytics.topRated || []).slice(0,10).map(b => [b.judul, b.pengarang]),
+      styles: { fontSize: 8 }
+    });
+    doc.save(`analytics-buku-${new Date().toISOString().split('T')[0]}.pdf`);
+  }, [analytics, period]);
 
   const exportExcel = useCallback(() => {
-    console.log('📊 Exporting Excel...');
-  }, []);
+    const header = 'Statistik,Judul/Pengarang,Nilai\n';
+    const body = [
+      `Total Koleksi,${analytics.stats.totalBooks || 0}`,
+      `Dipinjam Periode Ini,${analytics.stats.borrowingsThisPeriod || 0}`,
+      `Rating Rata-rata,${analytics.stats.avgRating || 0}`,
+      ...(analytics.topRated || []).slice(0,20).map(b => `Top Rated,"${b.judul}","${b.pengarang}",${b.rating}`)
+    ].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI('data:text/csv;charset=utf-8,' + header + body));
+    link.setAttribute('download', `analytics-buku-${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  }, [analytics]);
+
 
   const refreshData = useCallback(() => {
     fetchAnalytics(period);

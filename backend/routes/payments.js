@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
+const { sendCompleteNotification } = require('../utils/fcm-universal');
 
 // ============================================
 // GET DENDA BELUM LUNAS (Anggota/Petugas)
@@ -106,10 +107,10 @@ router.post('/pay-fine-offline', authMiddleware, async (req, res) => {
 
     // Jika bayar dengan koin, cek saldo koin
     if (payment_method === 'koin') {
-      const [anggota] = await db.query('SELECT coins FROM anggota WHERE user_id = ?', [b.user_id]);
-      if (!anggota[0] || anggota[0].coins < b.denda) {
+      const [anggota] = await db.query('SELECT koin FROM anggota WHERE user_id = ?', [b.user_id]);
+      if (!anggota[0] || anggota[0].koin < b.denda) {
         return res.status(400).json({ 
-          error: `Koin tidak cukup. Saldo: ${anggota[0]?.coins || 0}, Denda: ${b.denda}` 
+          error: `Koin tidak cukup. Saldo: ${anggota[0]?.koin || 0}, Denda: ${b.denda}` 
         });
       }
     }
@@ -118,14 +119,14 @@ router.post('/pay-fine-offline', authMiddleware, async (req, res) => {
 
     // Update borrowing
     await connection.query(
-      'UPDATE borrowings SET denda_dibayar = TRUE, metode_bayar_denda = ?, petugas_id = ? WHERE id = ?',
+      'UPDATE borrowings SET denda_dibayar = TRUE, tanggal_bayar_denda = NOW(), metode_bayar_denda = ?, petugas_id = ? WHERE id = ?',
       [payment_method, petugas_id, borrowing_id]
     );
 
     // Jika bayar dengan koin, kurangi saldo koin
     if (payment_method === 'koin') {
       await connection.query(
-        'UPDATE anggota SET coins = coins - ? WHERE user_id = ?',
+        'UPDATE anggota SET koin = koin - ? WHERE user_id = ?',
         [b.denda, b.user_id]
       );
     }
@@ -144,13 +145,15 @@ router.post('/pay-fine-offline', authMiddleware, async (req, res) => {
       [borrowing_id, `Pembayaran denda Rp ${b.denda.toLocaleString('id')} via ${payment_method} oleh petugas`]
     );
 
-    // Insert notifikasi
-    await connection.query(
-      'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, "success")',
-      [b.user_id, 'Pembayaran Denda Berhasil', `Denda Rp ${b.denda.toLocaleString('id')} untuk buku "${b.book_judul}" berhasil dibayar via ${payment_method}`]
-    );
-
     await connection.commit();
+
+    // FCM: notifikasi pembayaran denda offline
+    await sendCompleteNotification(b.user_id, 'payment_offline_success', {
+      borrowing_id: borrowing_id.toString(),
+      book_title: b.book_judul,
+      amount: b.denda.toString(),
+      payment_method
+    });
 
     res.json({
       message: 'Pembayaran denda berhasil',
@@ -226,10 +229,10 @@ router.post('/pay-fine-online', authMiddleware, async (req, res) => {
 
     // Jika bayar dengan koin, cek saldo koin
     if (payment_method === 'koin') {
-      const [anggota] = await db.query('SELECT coins FROM anggota WHERE user_id = ?', [user_id]);
-      if (!anggota[0] || anggota[0].coins < b.denda) {
+      const [anggota] = await db.query('SELECT koin FROM anggota WHERE user_id = ?', [user_id]);
+      if (!anggota[0] || anggota[0].koin < b.denda) {
         return res.status(400).json({ 
-          error: `Koin tidak cukup. Saldo: ${anggota[0]?.coins || 0}, Denda: ${b.denda}` 
+          error: `Koin tidak cukup. Saldo: ${anggota[0]?.koin || 0}, Denda: ${b.denda}` 
         });
       }
     }
@@ -246,7 +249,7 @@ router.post('/pay-fine-online', authMiddleware, async (req, res) => {
       
       // Update borrowing
       await connection.query(
-        'UPDATE borrowings SET denda_dibayar = TRUE, metode_bayar_denda = ? WHERE id = ?',
+        'UPDATE borrowings SET denda_dibayar = TRUE, tanggal_bayar_denda = NOW(), metode_bayar_denda = ? WHERE id = ?',
         [payment_method, borrowing_id]
       );
 
@@ -272,6 +275,15 @@ router.post('/pay-fine-online', authMiddleware, async (req, res) => {
 
       await connection.commit();
 
+      // 🔔 KIRIM FCM NOTIFICATION SETELAH PEMBAYARAN BERHASIL
+      await sendCompleteNotification(user_id, 'payment_success', {
+        borrowing_id: borrowing_id.toString(),
+        book_title: b.book_judul,
+        amount: b.denda.toString(),
+        payment_method: payment_method,
+        transaction_id: transactionId || ''
+      });
+
       return res.json({
         message: 'Pembayaran denda berhasil',
         amount: b.denda,
@@ -284,12 +296,12 @@ router.post('/pay-fine-online', authMiddleware, async (req, res) => {
 
     // Jika bayar dengan koin
     await connection.query(
-      'UPDATE borrowings SET denda_dibayar = TRUE, metode_bayar_denda = ? WHERE id = ?',
+      'UPDATE borrowings SET denda_dibayar = TRUE, tanggal_bayar_denda = NOW(), metode_bayar_denda = ? WHERE id = ?',
       [payment_method, borrowing_id]
     );
 
     await connection.query(
-      'UPDATE anggota SET coins = coins - ? WHERE user_id = ?',
+      'UPDATE anggota SET koin = koin - ? WHERE user_id = ?',
       [b.denda, user_id]
     );
 
@@ -311,6 +323,14 @@ router.post('/pay-fine-online', authMiddleware, async (req, res) => {
     );
 
     await connection.commit();
+
+    // 🔔 KIRIM FCM NOTIFICATION SETELAH PEMBAYARAN KOIN BERHASIL
+    await sendCompleteNotification(user_id, 'payment_success', {
+      borrowing_id: borrowing_id.toString(),
+      book_title: b.book_judul,
+      amount: b.denda.toString(),
+      payment_method: 'koin'
+    });
 
     res.json({
       message: 'Pembayaran denda berhasil',
@@ -534,6 +554,30 @@ router.get('/stats', async (req, res) => {
       pending: 0,
       pemasukan: 0
     });
+  }
+});
+
+// TEST: Get payment history without auth
+router.get('/test-history/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const [payments] = await db.query(`
+      SELECT pt.*, 
+             u.nama as user_nama, a.nomor_anggota,
+             bk.judul as book_judul,
+             DATE_FORMAT(pt.created_at, '%Y-%m-%d %H:%i:%s') as payment_time
+      FROM payment_transactions pt
+      JOIN users u ON pt.user_id = u.id
+      LEFT JOIN anggota a ON u.id = a.user_id
+      LEFT JOIN borrowings b ON pt.borrowing_id = b.id
+      LEFT JOIN books bk ON b.book_id = bk.id
+      WHERE pt.user_id = ?
+      ORDER BY pt.created_at DESC
+    `, [userId]);
+    
+    res.json({ payments, total: payments.length });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

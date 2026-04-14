@@ -95,7 +95,7 @@ export default function RankingChart({ data = [], title, icon, color, valueKey, 
                     objectFit: "cover",
                     borderRadius: "6px"
                   }}
-                  onLoad={() => console.log('✅ Image loaded:', book.judul)}
+                  onLoad={() => console.log(' Image loaded:', book.judul)}
                   onError={(e) => {
                     console.log('❌ Image error for:', book.judul, book.cover_image);
                     e.target.style.display = 'none';

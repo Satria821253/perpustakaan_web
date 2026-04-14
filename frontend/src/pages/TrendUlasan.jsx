@@ -54,9 +54,9 @@ export default function TrendUlasan() {
           </div>
           
           <div style={{ display: "flex", gap: "8px" }}>
-            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}>🔄 Refresh</button>
-            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>📄 Export Excel</button>
-            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}>📁 Export PDF</button>
+            <button onClick={refreshData} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#6b7280", cursor: "pointer" }}> Refresh</button>
+            <button onClick={exportExcel} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#16a34a", cursor: "pointer" }}>Export Excel</button>
+            <button onClick={exportPDF} style={{ padding: "8px 14px", border: "1px solid #e8eaed", borderRadius: "8px", background: "#fff", fontSize: "12.5px", fontWeight: 500, color: "#ef4444", cursor: "pointer" }}> Export PDF</button>
             <div style={{ display: "flex", border: "1px solid #e8eaed", borderRadius: "8px", overflow: "hidden", background: "#fff" }}>
               {PERIODS.map(p => (
                 <button key={p.value} onClick={() => setPeriod(p.value)} style={{
@@ -92,8 +92,8 @@ export default function TrendUlasan() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "24px" }}>
               {[
                 { label: "Total Ulasan", value: analytics.ulasanTrend?.reduce((s, d) => s + d.total, 0) || 0, icon: "💬", color: "#8b5cf6" },
-                { label: "Rata-rata Harian", value: Math.round((analytics.ulasanTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.ulasanTrend?.length || 1, 1)), icon: "📊", color: "#10b981" },
-                { label: "Puncak Tertinggi", value: Math.max(...(analytics.ulasanTrend?.map(d => d.total) || [0])), icon: "🔥", color: "#f59e0b" },
+                { label: "Rata-rata Harian", value: Math.round((analytics.ulasanTrend?.reduce((s, d) => s + d.total, 0) || 0) / Math.max(analytics.ulasanTrend?.length || 1, 1)), icon: "", color: "#10b981" },
+                { label: "Puncak Tertinggi", value: Math.max(...(analytics.ulasanTrend?.map(d => d.total) || [0])), icon: "", color: "#f59e0b" },
                 { label: "Hari Aktif", value: analytics.ulasanTrend?.filter(d => d.total > 0).length || 0, icon: "📅", color: "#2563eb" },
               ].map((stat, i) => (
                 <div key={i} style={{ background: "#fff", border: "1px solid #e8eaed", borderRadius: "12px", padding: "20px" }}>
@@ -131,7 +131,7 @@ export default function TrendUlasan() {
                     <div style={{ fontSize: "12px", color: "#7c3aed" }}>Aktivitas ulasan menunjukkan tingkat engagement pembaca yang baik</div>
                   </div>
                   <div style={{ padding: "16px", background: "#f0fdf4", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#16a34a", marginBottom: "4px" }}>📈 Partisipasi</div>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#16a34a", marginBottom: "4px" }}> Partisipasi</div>
                     <div style={{ fontSize: "12px", color: "#15803d" }}>Jumlah ulasan yang konsisten menandakan komunitas yang aktif</div>
                   </div>
                   <div style={{ padding: "16px", background: "#fffbeb", borderRadius: "8px", border: "1px solid #fed7aa" }}>

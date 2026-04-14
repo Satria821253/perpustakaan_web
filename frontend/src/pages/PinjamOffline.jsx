@@ -244,7 +244,7 @@ export default function PinjamOffline() {
                           {coverUrl ? (
                             <img src={coverUrl} alt={b.judul} style={{ width:48, height:64, borderRadius:6, objectFit:"cover", flexShrink:0 }} />
                           ) : (
-                            <div style={{ width:48, height:64, borderRadius:6, background:"linear-gradient(135deg, #667eea 0%, #764ba2 100%)", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontSize:20, fontWeight:700 }}>📚</div>
+                            <div style={{ width:48, height:64, borderRadius:6, background:"linear-gradient(135deg, #667eea 0%, #764ba2 100%)", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontSize:20, fontWeight:700 }}></div>
                           )}
                           <div style={{ flex:1 }}>
                             <div style={{ fontSize:14, fontWeight:600, color:"#1a1d23", marginBottom:3 }}>{b.judul}</div>
@@ -317,7 +317,7 @@ export default function PinjamOffline() {
                     {buku.cover_image ? (
                       <img src={buku.cover_image} alt={buku.judul} style={{ width:48, height:64, borderRadius:6, objectFit:"cover", flexShrink:0 }} />
                     ) : (
-                      <div style={{ width:48, height:64, borderRadius:6, background:"linear-gradient(135deg, #667eea 0%, #764ba2 100%)", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontSize:20 }}>📚</div>
+                      <div style={{ width:48, height:64, borderRadius:6, background:"linear-gradient(135deg, #667eea 0%, #764ba2 100%)", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", color:"white", fontSize:20 }}></div>
                     )}
                     <div>
                       <div style={{ fontSize:14, fontWeight:600, color:"#1a1d23" }}>{buku.judul}</div>

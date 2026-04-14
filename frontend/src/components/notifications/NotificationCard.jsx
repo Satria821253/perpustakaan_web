@@ -9,9 +9,9 @@ const NotificationCard = ({
   const getTypeIcon = (type) => {
     switch (type) {
       case 'reminder': return '⏰';
-      case 'denda': return '💰';
+      case 'denda': return '';
       case 'info': return 'ℹ️';
-      case 'point': return '⭐';
+      case 'point': return '';
       case 'system': return '⚙️';
       default: return '📢';
     }

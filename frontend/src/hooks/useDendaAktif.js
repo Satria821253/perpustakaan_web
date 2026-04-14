@@ -148,11 +148,11 @@ export const useDendaAktif = () => {
     return [
       { value: 'tunai', label: 'Tunai', icon: '💵' },
       { value: 'koin', label: 'Koin Digital', icon: '🪙' },
-      { value: 'dana', label: 'DANA', icon: '📱' },
-      { value: 'gopay', label: 'GoPay', icon: '📱' },
-      { value: 'ovo', label: 'OVO', icon: '📱' },
-      { value: 'shopeepay', label: 'ShopeePay', icon: '📱' },
-      { value: 'qris', label: 'QRIS', icon: '📱' }
+      { value: 'dana', label: 'DANA', icon: '' },
+      { value: 'gopay', label: 'GoPay', icon: '' },
+      { value: 'ovo', label: 'OVO', icon: '' },
+      { value: 'shopeepay', label: 'ShopeePay', icon: '' },
+      { value: 'qris', label: 'QRIS', icon: '' }
     ];
   };
 

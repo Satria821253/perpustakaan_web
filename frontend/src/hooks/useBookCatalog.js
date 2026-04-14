@@ -59,13 +59,13 @@ export function useBookCatalog() {
     const totalDibaca = parseInt(book.total_dibaca || 0);
     
     if (rating >= 4.5 && book.total_rating >= 1) {
-      badges.push({ text: "⭐ Top Rated", bg: "#fef3c7", color: "#d97706" });
+      badges.push({ text: " Top Rated", bg: "#fef3c7", color: "#d97706" });
     }
     if (totalDipinjam >= 20) {
-      badges.push({ text: "🔥 Popular", bg: "#fef2f2", color: "#ef4444" });
+      badges.push({ text: " Popular", bg: "#fef2f2", color: "#ef4444" });
     }
     if (totalDibaca >= 50) {
-      badges.push({ text: "📈 Trending", bg: "#f0fdf4", color: "#16a34a" });
+      badges.push({ text: " Trending", bg: "#f0fdf4", color: "#16a34a" });
     }
     return badges;
   };

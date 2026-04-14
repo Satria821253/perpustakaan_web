@@ -163,7 +163,7 @@ export const useBukuHilang = () => {
   const getReplacementMethods = () => {
     return [
       { value: 'tunai', label: 'Bayar Tunai', icon: '💵' },
-      { value: 'buku_baru', label: 'Ganti Buku Baru', icon: '📚' },
+      { value: 'buku_baru', label: 'Ganti Buku Baru', icon: '' },
       { value: 'transfer', label: 'Transfer Bank', icon: '🏦' },
       { value: 'cicilan', label: 'Cicilan', icon: '📅' }
     ];

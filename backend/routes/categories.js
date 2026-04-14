@@ -7,7 +7,7 @@ const { authMiddleware } = require('../middleware/auth');
  * @swagger
  * /api/categories:
  *   get:
- *     summary: 📱 Mobile - Get List Kategori
+ *     summary:  Mobile - Get List Kategori
  *     description: Ambil daftar kategori buku (Novel, Komik, Cerpen, dll)
  *     tags: [Mobile - Books]
  *     parameters:

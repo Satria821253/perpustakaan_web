@@ -96,7 +96,7 @@ export function useEditBook(id, navigate) {
           jumlah_halaman: formData.jumlah_halaman ? parseInt(formData.jumlah_halaman) : 0
         })
       });
-      if (res.ok) { alert(`✅ Buku "${formData.judul}" berhasil diupdate!`); navigate("/dashboard/books"); }
+      if (res.ok) { alert(` Buku "${formData.judul}" berhasil diupdate!`); navigate("/dashboard/books"); }
       else { const err = await res.json(); alert(`❌ Gagal: ${err.message}`); }
     } catch (e) {
       alert(`❌ Gagal: ${e.message}`);

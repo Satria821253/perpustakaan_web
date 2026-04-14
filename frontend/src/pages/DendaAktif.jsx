@@ -76,7 +76,7 @@ export default function DendaAktif() {
     return (
       <DashboardLayout title="Denda Aktif">
         <div style={{ textAlign: 'center', padding: '60px', color: '#8b92a5' }}>
-          <div style={{ fontSize: '32px', marginBottom: '16px' }}>💰</div>
+          <div style={{ fontSize: '32px', marginBottom: '16px' }}></div>
           <div>Memuat data denda...</div>
         </div>
       </DashboardLayout>
@@ -131,7 +131,7 @@ export default function DendaAktif() {
               gap: '8px'
             }}
           >
-            🖨️ Print Laporan
+            Print Laporan
           </button>
         </div>
       </div>
@@ -150,7 +150,7 @@ export default function DendaAktif() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>💰</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#ef4444' }}>
             Rp {stats.totalNominal?.toLocaleString('id') || 0}
           </div>
@@ -164,7 +164,7 @@ export default function DendaAktif() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📋</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b' }}>
             {stats.totalDenda || 0}
           </div>
@@ -178,7 +178,7 @@ export default function DendaAktif() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>✅</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
             {stats.dendaTerbayar || 0}
           </div>
@@ -410,7 +410,7 @@ export default function DendaAktif() {
                           cursor: 'pointer'
                         }}
                       >
-                        💳 Bayar
+                         Bayar
                       </button>
                     </td>
                   </tr>
@@ -553,7 +553,7 @@ export default function DendaAktif() {
                   opacity: (!paymentAmount || parseFloat(paymentAmount) <= 0) ? 0.5 : 1
                 }}
               >
-                💳 Proses Pembayaran
+                 Proses Pembayaran
               </button>
             </div>
           </div>

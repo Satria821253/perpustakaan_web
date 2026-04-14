@@ -47,7 +47,7 @@ export default function PieChart({ data = [], title, colors = [] }) {
   if (!data.length) {
     return (
       <div style={{ textAlign: "center", padding: "40px 20px", color: "#8b92a5" }}>
-        <div style={{ fontSize: "32px", marginBottom: "12px" }}>📊</div>
+        <div style={{ fontSize: "32px", marginBottom: "12px" }}></div>
         <div style={{ fontSize: "14px", fontWeight: 600, color: "#1a1d23", marginBottom: "4px" }}>Belum Ada Data</div>
         <div style={{ fontSize: "12px" }}>Data akan muncul di sini</div>
       </div>

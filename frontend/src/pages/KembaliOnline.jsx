@@ -1,11 +1,11 @@
-import { useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useKembaliOnline } from "../hooks/useKembaliOnline";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck, faBook, faExclamationTriangle, faRotateLeft,
   faCalendarCheck, faCalendarXmark, faHashtag,
-  faCheckCircle, faTimesCircle, faTriangleExclamation
+  faCheckCircle, faTimesCircle, faTriangleExclamation,
+  faBookOpen
 } from "@fortawesome/free-solid-svg-icons";
 
 /* ─── inject once ─── */
@@ -228,9 +228,12 @@ export default function KembaliOnline() {
                   </div>
 
                   {/* Info rows */}
-                  <InfoRow icon={faBook}          label="Judul Buku"   value={data.book_judul} />
-                  <InfoRow icon={faCalendarCheck} label="Tanggal Pinjam" value={fmt(data.tanggal_pinjam)} />
-                  <InfoRow icon={faCalendarXmark} label="Jatuh Tempo"  value={fmt(data.tanggal_kembali)} accent={isLate ? "#dc2626" : undefined} />
+
+                    <InfoRow icon={faBook} label="Judul Buku" value={`${data.book_judul}`} accent="#6366f1" />
+                    <InfoRow icon={faBookOpen} label="Jumlah Stock" value={`${data.quantity || 1} buku`} accent="#6366f1" />
+
+                    <InfoRow icon={faCalendarCheck} label="Tanggal Pinjam" value={fmt(data.tanggal_pinjam)} />
+                    <InfoRow icon={faCalendarXmark} label="Jatuh Tempo"  value={fmt(data.tanggal_kembali)} accent={isLate ? "#dc2626" : undefined} />
 
                   {/* Late warning */}
                   {isLate && (

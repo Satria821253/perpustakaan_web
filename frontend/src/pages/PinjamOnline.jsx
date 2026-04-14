@@ -220,7 +220,7 @@ export default function PinjamOnline() {
                     style={{whiteSpace:"nowrap",minWidth:110}}
                   >
                     {verifyLoading
-                      ? <><span style={{display:"inline-block",animation:"spin 1s linear infinite"}}>⏳</span> Checking...</>
+                      ? <><span style={{display:"inline-block",animation:"spin 1s linear infinite"}}></span> Checking...</>
                       : <><FontAwesomeIcon icon={faQrcode} /> Verifikasi</>}
                   </button>
                 ) : (

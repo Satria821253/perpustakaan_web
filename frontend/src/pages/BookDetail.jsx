@@ -19,7 +19,15 @@ export default function BookDetail() {
         </button>
         {!isPetugas && (
           <div style={{ display: "flex", gap: "8px" }}>
-            <button onClick={() => navigate(`/dashboard/books/edit/${id}`)} style={{ display: "flex", alignItems: "center", gap: "7px", background: "#2563eb", color: "white", border: "none", padding: "9px 16px", borderRadius: "8px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}>
+<button onClick={() => {
+              if (book.borrow_status?.has_active_borrow) {
+                if (confirm(`⚠️ Buku sedang dipinjam ${book.borrow_status.active_count} anggota (${book.borrow_status.active_qty} eksemplar).\n\nLanjut edit?`)) {
+                  navigate(`/dashboard/books/edit/${id}`);
+                }
+              } else {
+                navigate(`/dashboard/books/edit/${id}`);
+              }
+            }} style={{ display: "flex", alignItems: "center", gap: "7px", background: book.borrow_status?.has_active_borrow ? "#f59e0b" : "#2563eb", color: "white", border: "none", padding: "9px 16px", borderRadius: "8px", fontSize: "13.5px", fontWeight: 600, cursor: "pointer" }}>
               <i className="fas fa-edit" style={{ fontSize: "13px" }}></i>
               Edit Buku
             </button>
@@ -52,7 +60,7 @@ export default function BookDetail() {
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "12px" }}>
                   <span style={{ color: "#6b7280" }}>Rating</span>
                   <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                    <span style={{ color: "#f59e0b", fontSize: "13px" }}>⭐</span>
+                    <span style={{ color: "#f59e0b", fontSize: "13px" }}></span>
                     <span style={{ fontWeight: 600, color: "#1a1d23" }}>{parseFloat(book.rating).toFixed(1)}</span>
                     <span style={{ fontSize: "10px", color: "#9ca3af" }}>({book.total_rating})</span>
                   </div>

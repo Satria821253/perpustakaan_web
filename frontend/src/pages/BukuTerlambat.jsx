@@ -162,7 +162,7 @@ export default function BukuTerlambat() {
               gap: '8px'
             }}
           >
-            📊 Export Excel
+             Export Excel
           </button>
           
           <button
@@ -181,7 +181,7 @@ export default function BukuTerlambat() {
               gap: '8px'
             }}
           >
-            🔄 Refresh
+             Refresh
           </button>
         </div>
       </div>
@@ -214,7 +214,7 @@ export default function BukuTerlambat() {
           padding: '20px',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>💰</div>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}></div>
           <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b' }}>
             Rp {(stats.totalDenda || 0).toLocaleString('id')}
           </div>

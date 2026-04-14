@@ -24,7 +24,7 @@ async function checkDueDateReminders() {
       let title, message;
 
       if (b.hari_tersisa === 0) {
-        title = '⚠️ Buku Harus Dikembalikan Hari Ini!';
+        title = ' Buku Harus Dikembalikan Hari Ini!';
         message = `"${b.judul}" harus dikembalikan hari ini. Segera kembalikan untuk menghindari denda.`;
       } else if (b.hari_tersisa === 1) {
         title = '⏰ Besok Jatuh Tempo!';
