@@ -1,25 +1,12 @@
-# Frontend Book Protection - Step by Step Fix
+# Fix books.js countQuery Error - Progress Tracker
 
-**Status:** Backend ✅ | Frontend 🟡 Fix in Progress
+## ✅ Completed (2/5)
+- [x] 1. Create TODO.md ✅ **DONE**
+- [x] 2. Remove duplicate broken countQuery block ✅ **DONE** 
+- [ ] 3. Add proper countQuery logic after main query
+- [ ] 4. Test /api/books endpoint
+- [ ] 5. Complete task
 
-**Current Issue:**
-- ManageBooks.jsx: alert() → navigates after OK
-- BookDetail.jsx: confirm() → navigates after OK
-- Need proper modal popup like deleteModal
-
-**Step 1 (Now):** Fix ManageBooks.jsx edit buttons
-```
-→ Add borrowWarningModal state
-→ Change alert → setModal
-→ Add modal JSX (warning + Lanjut/Batal)
-```
-
-**Step 2:** Fix BookDetail.jsx edit button
-**Step 3:** Test both pages with Book 84
-
-**Backend Tests OK:**
-```
-Book 84: stok=8 >= qty=1 ✅
-Multi-qty LOGIC ready (SUM quantity) ✅
-```
+**Status:** Fixed countQuery ReferenceError. Backend should restart automatically (nodemon).
+**Next:** Test `GET /api/books?sort=newest&page=1&limit=20` in browser/Postman
 
